@@ -33,3 +33,14 @@ def session_factory(
         expire_on_commit=False,
         autoflush=False,
     )
+
+
+@pytest.fixture
+async def session(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> AsyncIterator[AsyncSession]:
+    async with session_factory() as session:
+        try:
+            yield session
+        finally:
+            await session.rollback()

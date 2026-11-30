@@ -5,6 +5,7 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from knowflow.config import settings
+from knowflow.infrastructure.database import models  # noqa: F401
 from knowflow.infrastructure.database.base import Base
 
 config = context.config
