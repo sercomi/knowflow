@@ -12,6 +12,7 @@ services:
       API_V1_PREFIX: ${API_V1_PREFIX:-/api/v1}
       DATABASE_URL: ${DATABASE_URL_DOCKER:?DATABASE_URL_DOCKER must be set}
       DOCUMENT_STORAGE_PATH: ${DOCUMENT_STORAGE_PATH:-/app/storage/documents}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
 
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"

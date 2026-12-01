@@ -59,13 +59,17 @@ prod-build: ## Build production images
 # Database migrations
 # -------------------------
 
-.PHONY: migrate prod-migrate
+.PHONY: migrate prod-migrate migrate-create
 
 migrate: ## Apply development database migrations
 	$(COMPOSE_DEV) exec api uv run alembic upgrade head
 
 prod-migrate: ## Apply production database migrations
 	$(COMPOSE_PROD) exec api alembic upgrade head
+
+migrate-create: ## Create a new Alembic migration (message="...")
+	@test -n "$(message)" || (echo "Usage: make migrate-create message='migration description'"; exit 1)
+	uv run alembic revision --autogenerate -m "$(message)"
 
 # -------------------------
 # Tests

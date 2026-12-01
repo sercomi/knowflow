@@ -9,12 +9,14 @@ from knowflow.application.ports.document_version_repository import (
 )
 from knowflow.application.ports.membership_repository import MembershipRepository
 from knowflow.application.ports.organization_repository import OrganizationRepository
+from knowflow.application.ports.refresh_token_repository import RefreshTokenRepository
 from knowflow.application.ports.user_repository import UserRepository
 from knowflow.infrastructure.database.repositories import (
     SqlAlchemyDocumentRepository,
     SqlAlchemyDocumentVersionRepository,
     SqlAlchemyMembershipRepository,
     SqlAlchemyOrganizationRepository,
+    SqlAlchemyRefreshTokenRepository,
     SqlAlchemyUserRepository,
 )
 
@@ -32,6 +34,7 @@ class SqlAlchemyUnitOfWork:
         self.memberships: MembershipRepository
         self.documents: DocumentRepository
         self.document_versions: DocumentVersionRepository
+        self.refresh_tokens: RefreshTokenRepository
 
     async def __aenter__(self) -> Self:
         session = self._session_factory()
@@ -42,6 +45,7 @@ class SqlAlchemyUnitOfWork:
         self.memberships = SqlAlchemyMembershipRepository(session)
         self.documents = SqlAlchemyDocumentRepository(session)
         self.document_versions = SqlAlchemyDocumentVersionRepository(session)
+        self.refresh_tokens = SqlAlchemyRefreshTokenRepository(session)
 
         return self
 

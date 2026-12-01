@@ -4,6 +4,7 @@ from knowflow.infrastructure.database.models.document_version import (
 )
 from knowflow.infrastructure.database.models.membership import MembershipModel
 from knowflow.infrastructure.database.models.organization import OrganizationModel
+from knowflow.infrastructure.database.models.refresh_token import RefreshTokenModel
 from knowflow.infrastructure.database.models.user import UserModel
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "MembershipModel",
     "OrganizationModel",
     "UserModel",
+    "RefreshTokenModel",
 ]

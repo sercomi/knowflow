@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = "postgresql+asyncpg://knowflow:knowflow@localhost:5432/knowflow"
     document_storage_path: Path = Path("/app/storage/documents")
+    jwt_secret_key: str | None = Field(default=None, min_length=32)
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = Field(default=15, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -20,6 +23,13 @@ class Settings(BaseSettings):
     @property
     def max_document_size_bytes(self) -> int:
         return self.max_document_size_mb * 1024 * 1024
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def validate_jwt_secret_key(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("JWT_SECRET_KEY must be configured")
+        return value
 
 
 settings = Settings()
