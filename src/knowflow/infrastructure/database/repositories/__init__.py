@@ -1,3 +1,9 @@
+from knowflow.infrastructure.database.repositories.document_repository import (
+    SqlAlchemyDocumentRepository,
+)
+from knowflow.infrastructure.database.repositories.document_version_repository import (
+    SqlAlchemyDocumentVersionRepository,
+)
 from knowflow.infrastructure.database.repositories.membership_repository import (
     SqlAlchemyMembershipRepository,
 )
@@ -12,4 +18,6 @@ __all__ = [
     "SqlAlchemyMembershipRepository",
     "SqlAlchemyOrganizationRepository",
     "SqlAlchemyUserRepository",
+    "SqlAlchemyDocumentRepository",
+    "SqlAlchemyDocumentVersionRepository",
 ]

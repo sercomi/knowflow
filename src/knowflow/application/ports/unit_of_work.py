@@ -1,6 +1,10 @@
 from types import TracebackType
 from typing import Protocol, Self
 
+from knowflow.application.ports.document_repository import DocumentRepository
+from knowflow.application.ports.document_version_repository import (
+    DocumentVersionRepository,
+)
 from knowflow.application.ports.membership_repository import MembershipRepository
 from knowflow.application.ports.organization_repository import OrganizationRepository
 from knowflow.application.ports.user_repository import UserRepository
@@ -10,6 +14,8 @@ class UnitOfWork(Protocol):
     users: UserRepository
     organizations: OrganizationRepository
     memberships: MembershipRepository
+    documents: DocumentRepository
+    document_versions: DocumentVersionRepository
 
     async def __aenter__(self) -> Self: ...
 

@@ -62,6 +62,10 @@ WORKDIR /app
 RUN groupadd --system app \
   && useradd --system --gid app --create-home app
 
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends libmagic1t64 \
+  && rm -rf /var/lib/apt/lists/*
+
 COPY --from=production-builder --chown=app:app /app/.venv /app/.venv
 COPY --from=production-builder --chown=app:app /app/src /app/src
 COPY --from=production-builder --chown=app:app /app/alembic.ini /app/alembic.ini

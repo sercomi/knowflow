@@ -9,6 +9,7 @@ dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.115",
     "pydantic-settings>=2.7",
+    "python-magic>=0.4.27",
     "sqlalchemy[asyncio]>=2.1.9",
     "uuid6>=2025.0.1",
     "uvicorn[standard]>=0.34",

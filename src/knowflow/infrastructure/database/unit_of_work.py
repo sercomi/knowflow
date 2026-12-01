@@ -3,10 +3,16 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from knowflow.application.ports.document_repository import DocumentRepository
+from knowflow.application.ports.document_version_repository import (
+    DocumentVersionRepository,
+)
 from knowflow.application.ports.membership_repository import MembershipRepository
 from knowflow.application.ports.organization_repository import OrganizationRepository
 from knowflow.application.ports.user_repository import UserRepository
 from knowflow.infrastructure.database.repositories import (
+    SqlAlchemyDocumentRepository,
+    SqlAlchemyDocumentVersionRepository,
     SqlAlchemyMembershipRepository,
     SqlAlchemyOrganizationRepository,
     SqlAlchemyUserRepository,
@@ -24,6 +30,8 @@ class SqlAlchemyUnitOfWork:
         self.users: UserRepository
         self.organizations: OrganizationRepository
         self.memberships: MembershipRepository
+        self.documents: DocumentRepository
+        self.document_versions: DocumentVersionRepository
 
     async def __aenter__(self) -> Self:
         session = self._session_factory()
@@ -32,6 +40,8 @@ class SqlAlchemyUnitOfWork:
         self.users = SqlAlchemyUserRepository(session)
         self.organizations = SqlAlchemyOrganizationRepository(session)
         self.memberships = SqlAlchemyMembershipRepository(session)
+        self.documents = SqlAlchemyDocumentRepository(session)
+        self.document_versions = SqlAlchemyDocumentVersionRepository(session)
 
         return self
 
