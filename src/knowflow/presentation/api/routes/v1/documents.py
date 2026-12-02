@@ -13,6 +13,14 @@ from fastapi import (
     status,
 )
 
+from knowflow.application.use_cases.documents.deactivate_document import (
+    DeactivateDocument,
+)
+from knowflow.application.use_cases.documents.get_document import GetDocument
+from knowflow.application.use_cases.documents.list_document_versions import (
+    ListDocumentVersions,
+)
+from knowflow.application.use_cases.documents.list_documents import ListDocuments
 from knowflow.application.use_cases.documents.upload_document import (
     UploadDocument,
 )
@@ -20,7 +28,13 @@ from knowflow.domain.exceptions import (
     DuplicateEntityError,
     EntityNotFoundError,
 )
-from knowflow.presentation.api.dependencies.documents import get_upload_document
+from knowflow.presentation.api.dependencies.documents import (
+    get_deactivate_document,
+    get_document,
+    get_list_document_versions,
+    get_list_documents,
+    get_upload_document,
+)
 from knowflow.presentation.api.schemas.v1.documents import (
     DocumentResponse,
     DocumentVersionResponse,
@@ -34,6 +48,94 @@ router = APIRouter(
     prefix="/api/v1/organizations/{organization_id}/documents",
     tags=["documents"],
 )
+
+
+@router.get(
+    "",
+    response_model=list[DocumentResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def list_documents(
+    organization_id: UUID,
+    requester_id: Annotated[UUID, Depends(get_active_current_user_id)],
+    use_case: Annotated[ListDocuments, Depends(get_list_documents)],
+    offset: int = 0,
+    limit: int = 20,
+) -> list[DocumentResponse]:
+    try:
+        documents = await use_case.execute(
+            organization_id=organization_id,
+            requester_id=requester_id,
+            offset=offset,
+            limit=limit,
+        )
+    except EntityNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organization or membership not found",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+    return [DocumentResponse.model_validate(document) for document in documents]
+
+
+@router.get(
+    "/{document_id}",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_document_details(
+    organization_id: UUID,
+    document_id: UUID,
+    requester_id: Annotated[UUID, Depends(get_active_current_user_id)],
+    use_case: Annotated[GetDocument, Depends(get_document)],
+) -> DocumentResponse:
+    try:
+        document = await use_case.execute(
+            document_id=document_id,
+            organization_id=organization_id,
+            requester_id=requester_id,
+        )
+    except EntityNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found",
+        ) from exc
+
+    return DocumentResponse.model_validate(document)
+
+
+@router.get(
+    "/{document_id}/versions",
+    response_model=list[DocumentVersionResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def list_document_versions(
+    organization_id: UUID,
+    document_id: UUID,
+    requester_id: Annotated[UUID, Depends(get_active_current_user_id)],
+    use_case: Annotated[
+        ListDocumentVersions,
+        Depends(get_list_document_versions),
+    ],
+) -> list[DocumentVersionResponse]:
+    try:
+        versions = await use_case.execute(
+            organization_id=organization_id,
+            document_id=document_id,
+            requester_id=requester_id,
+        )
+    except EntityNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found",
+        ) from exc
+
+    return [DocumentVersionResponse.model_validate(version) for version in versions]
 
 
 @router.post(
@@ -117,3 +219,29 @@ async def upload_document(
         version=DocumentVersionResponse.model_validate(result.version),
         created=result.created,
     )
+
+
+@router.delete(
+    "/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def deactivate_document(
+    organization_id: UUID,
+    document_id: UUID,
+    requester_id: Annotated[UUID, Depends(get_active_current_user_id)],
+    use_case: Annotated[
+        DeactivateDocument,
+        Depends(get_deactivate_document),
+    ],
+) -> None:
+    try:
+        await use_case.execute(
+            document_id=document_id,
+            organization_id=organization_id,
+            requester_id=requester_id,
+        )
+    except EntityNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found",
+        ) from exc

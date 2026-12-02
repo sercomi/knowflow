@@ -1,6 +1,8 @@
 from typing import TypedDict
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Request, status
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 
 class HealthResponse(TypedDict):
@@ -17,3 +19,19 @@ async def health() -> HealthResponse:
         "status": "ok",
         "service": "knowflow",
     }
+
+
+@router.get("/health/ready")
+async def readiness_check(request: Request) -> dict[str, str]:
+    session_factory = request.app.state.session_factory
+
+    try:
+        async with session_factory() as session:
+            await session.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database unavailable",
+        ) from exc
+
+    return {"status": "ready"}
