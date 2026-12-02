@@ -10,6 +10,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends libmagic1t64 \
+  && rm -rf /var/lib/apt/lists/*
+
 RUN pip install --no-cache-dir uv
 
 # --------------------------------------------------
@@ -58,6 +62,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
   PATH="/app/.venv/bin:$PATH"
 
 WORKDIR /app
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends libmagic1t64 \
+  && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system app \
   && useradd --system --gid app --create-home app

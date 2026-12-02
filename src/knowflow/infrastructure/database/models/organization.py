@@ -12,6 +12,7 @@ from knowflow.domain.value_objects.identifiers import generate_id
 from knowflow.infrastructure.database.base import Base
 
 if TYPE_CHECKING:
+    from knowflow.infrastructure.database.models.document import DocumentModel
     from knowflow.infrastructure.database.models.membership import MembershipModel
 
 
@@ -37,6 +38,11 @@ class OrganizationModel(Base):
     )
 
     memberships: Mapped[list[MembershipModel]] = relationship(
+        back_populates="organization",
+        lazy="raise",
+    )
+
+    documents: Mapped[list[DocumentModel]] = relationship(
         back_populates="organization",
         lazy="raise",
     )
