@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -14,3 +15,10 @@ class RefreshTokenRepository(Protocol):
     async def update(self, refresh_token: RefreshToken) -> None: ...
 
     async def revoke_all_by_user(self, user_id: UUID) -> int: ...
+
+    async def revoke_if_valid(
+        self,
+        token_id: UUID,
+        *,
+        now: datetime,
+    ) -> bool: ...

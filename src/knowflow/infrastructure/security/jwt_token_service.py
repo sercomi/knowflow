@@ -1,3 +1,4 @@
+import secrets
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -17,9 +18,6 @@ class JwtTokenService(TokenService):
         if len(secret_key) < 32:
             raise ValueError("JWT secret key must contain at least 32 characters")
 
-        if algorithm != "HS256":
-            raise ValueError("Unsupported JWT algorithm")
-
         self._secret_key = secret_key
         self._algorithm = algorithm
 
@@ -29,7 +27,7 @@ class JwtTokenService(TokenService):
         user_id: UUID,
         expires_at: datetime,
     ) -> str:
-        if expires_at.tzinfo is None:
+        if expires_at.tzinfo is None or expires_at.utcoffset() is None:
             raise ValueError("Expiration datetime must be timezone-aware")
 
         now = datetime.now(UTC)
@@ -56,13 +54,16 @@ class JwtTokenService(TokenService):
                 token,
                 self._secret_key,
                 algorithms=[self._algorithm],
-                options={"require": ["sub", "exp", "iat", "type"]},
+                options={"require": ["sub", "iat", "exp", "type"]},
             )
 
-            if payload["type"] != "access":
+            if payload.get("type") != "access":
                 raise ValueError("Invalid token type")
 
             return UUID(payload["sub"])
 
         except (InvalidTokenError, ValueError, TypeError, KeyError) as exc:
             raise ValueError("Invalid access token") from exc
+
+    def create_refresh_token(self) -> str:
+        return secrets.token_urlsafe(64)

@@ -16,3 +16,7 @@ class BusinessRuleViolationError(DomainError):
 
 class PermissionDeniedError(DomainError):
     """El usuario no tiene permisos para realizar la operación."""
+
+
+class EmailAlreadyRegisteredError(DomainError):
+    """Raised when an email address is already registered."""

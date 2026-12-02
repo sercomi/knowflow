@@ -104,3 +104,14 @@ def test_expiration_in_the_past_is_rejected(
 def test_short_secret_is_rejected() -> None:
     with pytest.raises(ValueError, match="32 characters"):
         JwtTokenService(secret_key="too-short")
+
+
+def test_create_refresh_token_returns_random_urlsafe_token() -> None:
+    service = JwtTokenService(secret_key="a" * 64)
+
+    first_token = service.create_refresh_token()
+    second_token = service.create_refresh_token()
+
+    assert first_token != second_token
+    assert len(first_token) > 50
+    assert all(character.isalnum() or character in "-_" for character in first_token)

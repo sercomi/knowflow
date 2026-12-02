@@ -132,6 +132,7 @@ async def test_list_by_organization_is_tenant_scoped(
     session_factory,
 ) -> None:
     organization = await create_organization(session_factory)
+    other_organization = await create_organization(session_factory)
 
     document = Document(
         organization_id=organization.id,
@@ -144,7 +145,7 @@ async def test_list_by_organization_is_tenant_scoped(
 
     async with SqlAlchemyUnitOfWork(session_factory) as uow:
         result = await uow.documents.list_by_organization(
-            uuid4(),
+            other_organization.id,
             offset=0,
             limit=10,
         )

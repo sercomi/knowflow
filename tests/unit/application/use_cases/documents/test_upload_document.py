@@ -396,8 +396,8 @@ async def test_upload_duplicate_with_inactive_document_raises_error(
     validator,
     context,
 ):
-
-    organization_id, requester_id = context
+    organization_id = context["organization_id"]
+    requester_id = context["requester_id"]
 
     existing_document = Document(
         organization_id=organization_id,
@@ -451,7 +451,8 @@ async def test_upload_duplicate_without_document_raises_not_found(
     validator,
     context,
 ):
-    organization_id, requester_id = context
+    organization_id = context["organization_id"]
+    requester_id = context["requester_id"]
 
     existing_version = DocumentVersion(
         document_id=uuid4(),

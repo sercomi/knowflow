@@ -83,3 +83,24 @@ class SqlAlchemyRefreshTokenRepository:
             created_at=model.created_at,
             revoked_at=model.revoked_at,
         )
+
+    async def revoke_if_valid(
+        self,
+        token_id: UUID,
+        *,
+        now: datetime,
+    ) -> bool:
+        statement = (
+            update(RefreshTokenModel)
+            .where(
+                RefreshTokenModel.id == token_id,
+                RefreshTokenModel.revoked_at.is_(None),
+                RefreshTokenModel.expires_at > now,
+            )
+            .values(revoked_at=now)
+            .returning(RefreshTokenModel.id)
+        )
+
+        result = await self._session.scalar(statement)
+
+        return result is not None

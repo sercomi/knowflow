@@ -34,12 +34,12 @@ async def test_get_document_returns_dto(uow) -> None:
 
     membership = Membership(
         user_id=requester_id,
-        organization_id=organization_id,
+        organization_id=organization.id,
         role=MembershipRole.MEMBER,
     )
 
     document = Document(
-        organization_id=organization_id,
+        organization_id=organization.id,
         name="Architecture",
         description="Architecture documentation",
     )
@@ -56,6 +56,10 @@ async def test_get_document_returns_dto(uow) -> None:
         requester_id=requester_id,
     )
 
+    uow.documents.get_by_id.assert_awaited_once_with(
+        document.id,
+        organization_id,
+    )
     assert result.id == document.id
     assert result.name == "Architecture"
     assert result.description == "Architecture documentation"

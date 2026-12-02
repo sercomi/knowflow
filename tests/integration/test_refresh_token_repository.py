@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -10,6 +11,7 @@ from knowflow.infrastructure.database.models.user import UserModel
 from knowflow.infrastructure.database.repositories.refresh_token_repository import (
     SqlAlchemyRefreshTokenRepository,
 )
+from knowflow.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 
 
 def generate_token_hash() -> str:
@@ -187,3 +189,117 @@ async def test_revoke_all_by_user_does_not_affect_other_users(
 
     assert result1 is not None and result1.is_revoked
     assert result2 is not None and not result2.is_revoked
+
+
+@pytest.mark.asyncio
+async def test_revoke_if_valid_returns_true_for_active_token(
+    session_factory,
+):
+    now = datetime.now(UTC)
+
+    async with session_factory() as session:
+        user = await create_user(session)
+        token = create_refresh_token(user.id)
+
+        await SqlAlchemyRefreshTokenRepository(session).create(token)
+        await session.commit()
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        result = await uow.refresh_tokens.revoke_if_valid(
+            token.id,
+            now=now,
+        )
+        await uow.commit()
+
+    assert result is True
+
+
+@pytest.mark.asyncio
+async def test_revoke_if_valid_returns_false_for_revoked_token(
+    session_factory,
+):
+    now = datetime.now(UTC)
+
+    async with session_factory() as session:
+        user = await create_user(session)
+        token = create_refresh_token(
+            user.id,
+            revoked_at=now - timedelta(minutes=1),
+        )
+
+        await SqlAlchemyRefreshTokenRepository(session).create(token)
+        await session.commit()
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        result = await uow.refresh_tokens.revoke_if_valid(
+            token.id,
+            now=now,
+        )
+
+    assert result is False
+
+
+@pytest.mark.asyncio
+async def test_revoke_if_valid_returns_false_for_expired_token(
+    session_factory,
+):
+    now = datetime.now(UTC)
+
+    async with session_factory() as session:
+        user = await create_user(session)
+        token = create_refresh_token(
+            user.id,
+            expires_at=now - timedelta(minutes=1),
+        )
+
+        await SqlAlchemyRefreshTokenRepository(session).create(token)
+        await session.commit()
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        result = await uow.refresh_tokens.revoke_if_valid(
+            token.id,
+            now=now,
+        )
+
+    assert result is False
+
+
+@pytest.mark.asyncio
+async def test_revoke_if_valid_returns_false_for_missing_token(
+    session_factory,
+):
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        result = await uow.refresh_tokens.revoke_if_valid(
+            uuid4(),
+            now=datetime.now(UTC),
+        )
+
+    assert result is False
+
+
+@pytest.mark.asyncio
+async def test_revoke_if_valid_allows_only_one_concurrent_request(
+    session_factory,
+):
+    async with session_factory() as session:
+        user = await create_user(session)
+        token = create_refresh_token(user.id)
+
+        await SqlAlchemyRefreshTokenRepository(session).create(token)
+        await session.commit()
+
+    async def consume_token() -> bool:
+        async with SqlAlchemyUnitOfWork(session_factory) as uow:
+            result = await uow.refresh_tokens.revoke_if_valid(
+                token.id,
+                now=datetime.now(UTC),
+            )
+            await uow.commit()
+            return result
+
+    results = await asyncio.gather(
+        consume_token(),
+        consume_token(),
+    )
+
+    assert sorted(results) == [False, True]

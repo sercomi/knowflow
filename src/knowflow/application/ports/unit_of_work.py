@@ -7,6 +7,9 @@ from knowflow.application.ports.document_version_repository import (
 )
 from knowflow.application.ports.membership_repository import MembershipRepository
 from knowflow.application.ports.organization_repository import OrganizationRepository
+from knowflow.application.ports.refresh_token_repository import (
+    RefreshTokenRepository,
+)
 from knowflow.application.ports.user_repository import UserRepository
 
 
@@ -16,6 +19,7 @@ class UnitOfWork(Protocol):
     memberships: MembershipRepository
     documents: DocumentRepository
     document_versions: DocumentVersionRepository
+    refresh_tokens: RefreshTokenRepository
 
     async def __aenter__(self) -> Self: ...
 
