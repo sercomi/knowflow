@@ -18,6 +18,10 @@ from knowflow.application.use_cases.organizations.deactivate_organization import
     DeactivateOrganization,
     DeactivateOrganizationCommand,
 )
+from knowflow.application.use_cases.organizations.list_organization_members import (
+    ListOrganizationMembers,
+    ListOrganizationMembersQuery,
+)
 
 __all__ = [
     "AddMember",
@@ -30,4 +34,6 @@ __all__ = [
     "DeactivateMemberCommand",
     "DeactivateOrganization",
     "DeactivateOrganizationCommand",
+    "ListOrganizationMembers",
+    "ListOrganizationMembersQuery",
 ]

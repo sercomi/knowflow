@@ -166,7 +166,10 @@ async def list_document_versions(
 )
 async def upload_document(
     organization_id: UUID,
-    file: Annotated[UploadFile, File()],
+    file: Annotated[
+        UploadFile,
+        File(description="PDF, TXT or DOCX file. Maximum size: 10 MiB."),
+    ],
     requester_id: Annotated[UUID, Depends(get_active_current_user_id)],
     use_case: Annotated[UploadDocument, Depends(get_upload_document)],
     request: Request,
