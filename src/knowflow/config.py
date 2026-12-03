@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = Field(default=15, gt=0)
     jwt_refresh_token_expire_days: int = Field(default=7, gt=0)
+    openai_api_key: str | None = Field(default=None, min_length=1)
+    openai_embedding_model: str = "text-embedding-3-small"
+    openai_embedding_dimensions: int = Field(default=1536, gt=0)
+    embedding_batch_size: int = Field(default=100, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -30,6 +34,13 @@ class Settings(BaseSettings):
     def validate_jwt_secret_key(cls, value: str | None) -> str:
         if value is None:
             raise ValueError("JWT_SECRET_KEY must be configured")
+        return value
+
+    @field_validator("openai_embedding_model")
+    @classmethod
+    def validate_openai_embedding_model(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("OPENAI_EMBEDDING_MODEL cannot be empty")
         return value
 
 

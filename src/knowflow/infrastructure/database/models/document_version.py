@@ -22,6 +22,9 @@ from knowflow.infrastructure.database.base import Base
 
 if TYPE_CHECKING:
     from knowflow.infrastructure.database.models.document import DocumentModel
+    from knowflow.infrastructure.database.models.document_chunk import (
+        DocumentChunkModel,
+    )
     from knowflow.infrastructure.database.models.user import UserModel
 
 
@@ -54,6 +57,11 @@ class DocumentVersionModel(Base):
         UniqueConstraint(
             "storage_key",
             name="uq_document_versions_storage_key",
+        ),
+        UniqueConstraint(
+            "id",
+            "organization_id",
+            name="uq_document_versions_id_organization",
         ),
         CheckConstraint(
             "version_number > 0",
@@ -130,4 +138,9 @@ class DocumentVersionModel(Base):
     )
     creator: Mapped[UserModel] = relationship(
         lazy="raise",
+    )
+    chunks: Mapped[list[DocumentChunkModel]] = relationship(
+        back_populates="document_version",
+        lazy="raise",
+        order_by="DocumentChunkModel.chunk_index",
     )
