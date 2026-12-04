@@ -1,3 +1,6 @@
+from knowflow.infrastructure.database.repositories.chunk_search_repository import (
+    SqlAlchemyChunkSearchRepository,
+)
 from knowflow.infrastructure.database.repositories.document_repository import (
     SqlAlchemyDocumentRepository,
 )
@@ -24,4 +27,5 @@ __all__ = [
     "SqlAlchemyDocumentRepository",
     "SqlAlchemyDocumentVersionRepository",
     "SqlAlchemyRefreshTokenRepository",
+    "SqlAlchemyChunkSearchRepository",
 ]
