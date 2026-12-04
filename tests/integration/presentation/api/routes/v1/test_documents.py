@@ -5,8 +5,6 @@ import httpx2
 import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tests.conftest import AuthenticatedOrganization
-from tests.integration.helpers import create_organization
 
 from knowflow.application.use_cases.documents.deactivate_document import (
     DeactivateDocument,
@@ -28,6 +26,8 @@ from knowflow.infrastructure.database.models.organization import (
 )
 from knowflow.infrastructure.database.models.user import UserModel
 from knowflow.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
+from tests.conftest import AuthenticatedOrganization
+from tests.integration.helpers import create_organization
 
 
 @pytest.mark.asyncio
