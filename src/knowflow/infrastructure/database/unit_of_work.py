@@ -3,6 +3,9 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from knowflow.application.ports.chunk_search_repository import (
+    ChunkSearchRepository,
+)
 from knowflow.application.ports.document_repository import DocumentRepository
 from knowflow.application.ports.document_version_repository import (
     DocumentVersionRepository,
@@ -12,6 +15,7 @@ from knowflow.application.ports.organization_repository import OrganizationRepos
 from knowflow.application.ports.refresh_token_repository import RefreshTokenRepository
 from knowflow.application.ports.user_repository import UserRepository
 from knowflow.infrastructure.database.repositories import (
+    SqlAlchemyChunkSearchRepository,
     SqlAlchemyDocumentRepository,
     SqlAlchemyDocumentVersionRepository,
     SqlAlchemyMembershipRepository,
@@ -35,6 +39,7 @@ class SqlAlchemyUnitOfWork:
         self.documents: DocumentRepository
         self.document_versions: DocumentVersionRepository
         self.refresh_tokens: RefreshTokenRepository
+        self.chunk_search: ChunkSearchRepository
 
     async def __aenter__(self) -> Self:
         session = self._session_factory()
@@ -46,6 +51,7 @@ class SqlAlchemyUnitOfWork:
         self.documents = SqlAlchemyDocumentRepository(session)
         self.document_versions = SqlAlchemyDocumentVersionRepository(session)
         self.refresh_tokens = SqlAlchemyRefreshTokenRepository(session)
+        self.chunk_search = SqlAlchemyChunkSearchRepository(session)
 
         return self
 
