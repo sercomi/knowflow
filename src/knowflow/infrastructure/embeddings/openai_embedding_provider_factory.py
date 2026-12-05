@@ -9,14 +9,9 @@ from knowflow.infrastructure.embeddings.openai_embedding_provider import (
 
 def create_openai_embedding_provider(
     settings: Settings,
+    *,
+    client: AsyncOpenAI,
 ) -> EmbeddingProvider:
-    if not settings.openai_api_key:
-        raise ValueError("OPENAI_API_KEY must be configured")
-
-    client = AsyncOpenAI(
-        api_key=settings.openai_api_key,
-    )
-
     return OpenAIEmbeddingProvider(
         client=client,
         model=settings.openai_embedding_model,

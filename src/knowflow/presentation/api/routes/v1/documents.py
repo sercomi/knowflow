@@ -13,6 +13,9 @@ from fastapi import (
     status,
 )
 
+from knowflow.application.dto.process_document_version_command import (
+    ProcessDocumentVersionCommand,
+)
 from knowflow.application.use_cases.documents.deactivate_document import (
     DeactivateDocument,
 )
@@ -21,6 +24,9 @@ from knowflow.application.use_cases.documents.list_document_versions import (
     ListDocumentVersions,
 )
 from knowflow.application.use_cases.documents.list_documents import ListDocuments
+from knowflow.application.use_cases.documents.process_document_version import (
+    ProcessDocumentVersion,
+)
 from knowflow.application.use_cases.documents.upload_document import (
     UploadDocument,
 )
@@ -33,11 +39,13 @@ from knowflow.presentation.api.dependencies.documents import (
     get_document,
     get_list_document_versions,
     get_list_documents,
+    get_process_document_version,
     get_upload_document,
 )
 from knowflow.presentation.api.schemas.v1.documents import (
     DocumentResponse,
     DocumentVersionResponse,
+    ProcessDocumentVersionResponse,
     UploadDocumentResponse,
 )
 from knowflow.presentation.dependencies.auth import (
@@ -248,3 +256,54 @@ async def deactivate_document(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Document not found",
         ) from exc
+
+
+@router.post(
+    "/{document_id}/versions/{version_id}/process",
+    response_model=ProcessDocumentVersionResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def process_document_version(
+    organization_id: UUID,
+    document_id: UUID,
+    version_id: UUID,
+    requester_id: Annotated[UUID, Depends(get_active_current_user_id)],
+    authorization_use_case: Annotated[
+        GetDocument,
+        Depends(get_document),
+    ],
+    process_use_case: Annotated[
+        ProcessDocumentVersion,
+        Depends(get_process_document_version),
+    ],
+) -> ProcessDocumentVersionResponse:
+    try:
+        await authorization_use_case.execute(
+            document_id=document_id,
+            organization_id=organization_id,
+            requester_id=requester_id,
+        )
+
+        result = await process_use_case.execute(
+            ProcessDocumentVersionCommand(
+                organization_id=organization_id,
+                document_id=document_id,
+                document_version_id=version_id,
+            )
+        )
+    except EntityNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document or version not found",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+    return ProcessDocumentVersionResponse(
+        document_id=result.document_id,
+        document_version_id=result.document_version_id,
+        chunks_created=result.chunks_created,
+    )

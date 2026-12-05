@@ -68,6 +68,7 @@ def app(
         base_path=tmp_path / "documents",
     )
     application.state.max_document_size_bytes = settings.max_document_size_bytes
+    application.state.openai_client = None
 
     yield application
 

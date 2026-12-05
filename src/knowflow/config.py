@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     openai_api_key: str | None = Field(default=None, min_length=1)
     openai_embedding_model: str = "text-embedding-3-small"
     openai_embedding_dimensions: int = Field(default=1536, gt=0)
+    openai_model: str = "gpt-4.1-mini"
+    openai_timeout: float = Field(default=30.0, gt=0)
+    openai_max_retries: int = Field(default=2, ge=0)
     embedding_batch_size: int = Field(default=100, gt=0)
 
     model_config = SettingsConfigDict(

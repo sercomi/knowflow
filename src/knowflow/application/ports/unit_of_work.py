@@ -4,6 +4,9 @@ from typing import Protocol, Self
 from knowflow.application.ports.chunk_search_repository import (
     ChunkSearchRepository,
 )
+from knowflow.application.ports.document_chunk_repository import (
+    DocumentChunkRepository,
+)
 from knowflow.application.ports.document_repository import DocumentRepository
 from knowflow.application.ports.document_version_repository import (
     DocumentVersionRepository,
@@ -24,6 +27,7 @@ class UnitOfWork(Protocol):
     document_versions: DocumentVersionRepository
     refresh_tokens: RefreshTokenRepository
     chunk_search: ChunkSearchRepository
+    document_chunks: DocumentChunkRepository
 
     async def __aenter__(self) -> Self: ...
 
