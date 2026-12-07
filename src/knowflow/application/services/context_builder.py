@@ -1,6 +1,9 @@
 from knowflow.application.dto.built_context import BuiltContext
 from knowflow.application.dto.context_evidence import ContextEvidence
 from knowflow.application.dto.retrieved_context import RetrievedContext
+from knowflow.application.exceptions.no_evidence_fits_token_budget import (
+    NoEvidenceFitsTokenBudget,
+)
 from knowflow.application.ports.token_counter import TokenCounter
 
 
@@ -49,7 +52,7 @@ class ContextBuilder:
                 sections.append(section)
 
         if not selected:
-            raise ValueError("no evidence fits within the token budget")
+            raise NoEvidenceFitsTokenBudget("No evidence fits within the token budget")
 
         content = "\n\n".join(sections)
         token_count = self._token_counter.count_tokens(content, model)

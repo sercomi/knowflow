@@ -20,6 +20,7 @@ from knowflow.presentation.api.routes.v1.documents import (
 from knowflow.presentation.api.routes.v1.organizations import (
     router as organizations_router,
 )
+from knowflow.presentation.api.routes.v1.rag import router as rag_router
 
 
 @asynccontextmanager
@@ -58,3 +59,4 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(organizations_router)
 app.include_router(documents_router)
+app.include_router(rag_router)

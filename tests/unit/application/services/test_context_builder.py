@@ -4,6 +4,9 @@ import pytest
 
 from knowflow.application.dto.built_context import BuiltContext
 from knowflow.application.dto.retrieved_context import RetrievedContext
+from knowflow.application.exceptions.no_evidence_fits_token_budget import (
+    NoEvidenceFitsTokenBudget,
+)
 from knowflow.application.services.context_builder import ContextBuilder
 
 
@@ -184,10 +187,7 @@ def test_reject_when_no_evidence_fits(
     context_builder: ContextBuilder,
     contexts: tuple[RetrievedContext, ...],
 ) -> None:
-    with pytest.raises(
-        ValueError,
-        match="no evidence fits within the token budget",
-    ):
+    with pytest.raises(NoEvidenceFitsTokenBudget):
         context_builder.build(
             contexts=contexts,
             model="test-model",
