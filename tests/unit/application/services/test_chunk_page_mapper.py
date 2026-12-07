@@ -181,3 +181,37 @@ def test_does_not_modify_original_chunks() -> None:
     mapper.map_pages(chunks=chunks, pages=pages)
 
     assert chunks[0].page_numbers == ()
+
+
+def test_maps_pages_correctly_when_an_empty_page_exists() -> None:
+    mapper = DefaultChunkPageMapper()
+
+    text = "First page\n\n\n\nThird page"
+
+    chunks = (
+        DocumentChunk(
+            content="First page",
+            chunk_index=0,
+            start_char=0,
+            end_char=10,
+            page_numbers=(),
+        ),
+        DocumentChunk(
+            content="Third page",
+            chunk_index=1,
+            start_char=14,
+            end_char=len(text),
+            page_numbers=(),
+        ),
+    )
+
+    pages = (
+        ExtractedPage(page_number=1, text="First page\n"),
+        ExtractedPage(page_number=2, text=""),
+        ExtractedPage(page_number=3, text="Third page"),
+    )
+
+    result = mapper.map_pages(chunks=chunks, pages=pages)
+
+    assert result[0].page_numbers == (1,)
+    assert result[1].page_numbers == (3,)

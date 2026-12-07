@@ -156,6 +156,7 @@ async def test_execute_returns_rag_response(
         document_id=retrieved_contexts[0].document_id,
         document_version_id=retrieved_contexts[0].document_version_id,
         chunk_index=0,
+        content=retrieved_contexts[0].content,
         page_numbers=(1,),
         start_char=0,
         end_char=100,

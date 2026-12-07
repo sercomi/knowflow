@@ -21,6 +21,7 @@ class CitationResponse(BaseModel):
     document_id: UUID
     document_version_id: UUID
     chunk_index: int
+    content: str = Field(min_length=1)
     page_numbers: tuple[int, ...]
     start_char: int
     end_char: int

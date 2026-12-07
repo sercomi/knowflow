@@ -159,6 +159,7 @@ class RAGQueryService:
                 document_id=contexts_by_id[evidence_id].document_id,
                 document_version_id=contexts_by_id[evidence_id].document_version_id,
                 chunk_index=contexts_by_id[evidence_id].chunk_index,
+                content=contexts_by_id[evidence_id].content,
                 page_numbers=contexts_by_id[evidence_id].page_numbers,
                 start_char=contexts_by_id[evidence_id].start_char,
                 end_char=contexts_by_id[evidence_id].end_char,

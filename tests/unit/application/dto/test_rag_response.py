@@ -13,6 +13,7 @@ def citation() -> Citation:
         document_id=uuid4(),
         document_version_id=uuid4(),
         chunk_index=0,
+        content="Expected citation content",
         page_numbers=(1, 2),
         start_char=0,
         end_char=100,

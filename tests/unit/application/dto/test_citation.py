@@ -14,6 +14,7 @@ def test_create_citation() -> None:
         document_id=document_id,
         document_version_id=document_version_id,
         chunk_index=0,
+        content="Example citation content",
         page_numbers=(1, 2),
         start_char=0,
         end_char=150,
@@ -36,6 +37,7 @@ def test_citation_rejects_empty_evidence_id(evidence_id: str) -> None:
             document_id=uuid4(),
             document_version_id=uuid4(),
             chunk_index=0,
+            content="Example citation content",
             page_numbers=(1,),
             start_char=0,
             end_char=100,
@@ -49,6 +51,7 @@ def test_citation_rejects_negative_chunk_index() -> None:
             document_id=uuid4(),
             document_version_id=uuid4(),
             chunk_index=-1,
+            content="Example citation content",
             page_numbers=(1,),
             start_char=0,
             end_char=100,
@@ -62,6 +65,7 @@ def test_citation_rejects_negative_start_char() -> None:
             document_id=uuid4(),
             document_version_id=uuid4(),
             chunk_index=0,
+            content="Example citation content",
             page_numbers=(1,),
             start_char=-1,
             end_char=100,
@@ -82,6 +86,7 @@ def test_citation_rejects_invalid_character_range(
             document_id=uuid4(),
             document_version_id=uuid4(),
             chunk_index=0,
+            content="Example citation content",
             page_numbers=(1,),
             start_char=start_char,
             end_char=end_char,
@@ -98,6 +103,7 @@ def test_citation_rejects_invalid_page_numbers(
             document_id=uuid4(),
             document_version_id=uuid4(),
             chunk_index=0,
+            content="Example citation content",
             page_numbers=page_numbers,
             start_char=0,
             end_char=100,
@@ -110,6 +116,7 @@ def test_citation_allows_empty_page_numbers() -> None:
         document_id=uuid4(),
         document_version_id=uuid4(),
         chunk_index=0,
+        content="Example citation content",
         page_numbers=(),
         start_char=0,
         end_char=100,
@@ -124,6 +131,7 @@ def test_citation_is_immutable() -> None:
         document_id=uuid4(),
         document_version_id=uuid4(),
         chunk_index=0,
+        content="Example citation content",
         page_numbers=(1,),
         start_char=0,
         end_char=100,
@@ -131,3 +139,18 @@ def test_citation_is_immutable() -> None:
 
     with pytest.raises(AttributeError):
         citation.evidence_id = "E2"  # type: ignore[misc]
+
+
+@pytest.mark.parametrize("content", ["", " ", "   "])
+def test_citation_rejects_empty_content(content: str) -> None:
+    with pytest.raises(ValueError, match="content"):
+        Citation(
+            evidence_id="E1",
+            document_id=uuid4(),
+            document_version_id=uuid4(),
+            chunk_index=0,
+            content=content,
+            page_numbers=(1,),
+            start_char=0,
+            end_char=100,
+        )

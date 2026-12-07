@@ -29,6 +29,7 @@ def test_citation_response_success() -> None:
         document_id=uuid4(),
         document_version_id=uuid4(),
         chunk_index=2,
+        content="a",
         page_numbers=(1, 3),
         start_char=10,
         end_char=50,
@@ -40,6 +41,7 @@ def test_citation_response_success() -> None:
     assert response.document_id == citation.document_id
     assert response.document_version_id == citation.document_version_id
     assert response.chunk_index == citation.chunk_index
+    assert response.content == citation.content
     assert response.page_numbers == citation.page_numbers
     assert response.start_char == citation.start_char
     assert response.end_char == citation.end_char
@@ -51,6 +53,7 @@ def test_rag_query_response_success() -> None:
         document_id=uuid4(),
         document_version_id=uuid4(),
         chunk_index=0,
+        content="a",
         page_numbers=(1,),
         start_char=0,
         end_char=44,
