@@ -49,8 +49,9 @@ class OpenAILLMProvider(LLMProvider):
                                     "type": "array",
                                     "items": {"type": "string"},
                                 },
+                                "abstained": {"type": "boolean"},
                             },
-                            "required": ["content", "evidence_ids"],
+                            "required": ["content", "evidence_ids", "abstained"],
                             "additionalProperties": False,
                         },
                     },
@@ -90,6 +91,7 @@ class OpenAILLMProvider(LLMProvider):
             or not isinstance(result.get("content"), str)
             or not result["content"].strip()
             or not isinstance(result.get("evidence_ids"), list)
+            or not isinstance(result.get("abstained"), bool)
             or not all(
                 isinstance(evidence_id, str) and evidence_id.strip()
                 for evidence_id in result["evidence_ids"]
@@ -103,6 +105,7 @@ class OpenAILLMProvider(LLMProvider):
         return LLMResponse(
             content=result["content"],
             evidence_ids=tuple(result["evidence_ids"]),
+            abstained=result["abstained"],
             model=response.model,
             input_tokens=usage.prompt_tokens if usage else 0,
             output_tokens=usage.completion_tokens if usage else 0,

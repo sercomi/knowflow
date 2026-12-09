@@ -5,6 +5,7 @@ from dataclasses import dataclass
 class LLMResponse:
     content: str
     evidence_ids: tuple[str, ...]
+    abstained: bool
     model: str
     input_tokens: int
     output_tokens: int
@@ -19,6 +20,9 @@ class LLMResponse:
 
         if any(not evidence_id.strip() for evidence_id in self.evidence_ids):
             raise ValueError("evidence_ids must not contain empty values")
+
+        if not isinstance(self.abstained, bool):
+            raise TypeError("abstained must be a boolean")
 
         if len(set(self.evidence_ids)) != len(self.evidence_ids):
             raise ValueError("evidence_ids must not contain duplicates")

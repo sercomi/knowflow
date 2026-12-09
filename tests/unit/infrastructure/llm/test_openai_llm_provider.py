@@ -29,6 +29,7 @@ async def test_generate_returns_structured_llm_response() -> None:
                         {
                             "content": "KnowFlow utiliza una arquitectura modular.",
                             "evidence_ids": ["ev_001", "ev_002"],
+                            "abstained": False,
                         }
                     ),
                     refusal=None,
@@ -52,8 +53,9 @@ async def test_generate_returns_structured_llm_response() -> None:
 
     result = await provider.generate(request)
 
-    assert result.content == ("KnowFlow utiliza una arquitectura modular.")
+    assert result.content == "KnowFlow utiliza una arquitectura modular."
     assert result.evidence_ids == ("ev_001", "ev_002")
+    assert result.abstained is False
     assert result.model == "gpt-4.1-mini"
     assert result.input_tokens == 150
     assert result.output_tokens == 80
@@ -80,6 +82,51 @@ async def test_generate_returns_structured_llm_response() -> None:
 
     assert call_kwargs["response_format"]["type"] == "json_schema"
     assert call_kwargs["response_format"]["json_schema"]["strict"] is True
+
+    schema = call_kwargs["response_format"]["json_schema"]["schema"]
+    assert schema["properties"]["abstained"] == {"type": "boolean"}
+    assert "abstained" in schema["required"]
+
+
+@pytest.mark.asyncio
+async def test_generate_returns_abstained_response() -> None:
+    client = AsyncMock()
+
+    client.chat.completions.create.return_value = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content=json.dumps(
+                        {
+                            "content": "No dispongo de evidencias suficientes.",
+                            "evidence_ids": [],
+                            "abstained": True,
+                        }
+                    ),
+                    refusal=None,
+                )
+            )
+        ],
+        model="gpt-4.1-mini",
+        usage=SimpleNamespace(
+            prompt_tokens=150,
+            completion_tokens=20,
+        ),
+    )
+
+    provider = OpenAILLMProvider(client=client)
+
+    result = await provider.generate(
+        LLMRequest(
+            system_prompt="System prompt",
+            user_prompt="User prompt",
+            model="gpt-4.1-mini",
+        )
+    )
+
+    assert result.abstained is True
+    assert result.evidence_ids == ()
+    assert result.content == "No dispongo de evidencias suficientes."
 
 
 @pytest.mark.asyncio
@@ -221,7 +268,83 @@ async def test_generate_rejects_missing_content() -> None:
         choices=[
             SimpleNamespace(
                 message=SimpleNamespace(
-                    content='{"evidence_ids": ["ev_001"]}',
+                    content='{"evidence_ids": ["ev_001"], "abstained": false}',
+                    refusal=None,
+                )
+            )
+        ],
+        model="gpt-4.1-mini",
+        usage=None,
+    )
+
+    provider = OpenAILLMProvider(client=client)
+
+    with pytest.raises(
+        LLMProviderError,
+        match="The LLM returned an invalid response structure",
+    ):
+        await provider.generate(
+            LLMRequest(
+                system_prompt="System prompt",
+                user_prompt="User prompt",
+                model="gpt-4.1-mini",
+            )
+        )
+
+
+@pytest.mark.asyncio
+async def test_generate_rejects_missing_abstained() -> None:
+    client = AsyncMock()
+    client.chat.completions.create.return_value = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content=json.dumps(
+                        {
+                            "content": "Answer",
+                            "evidence_ids": ["ev_001"],
+                        }
+                    ),
+                    refusal=None,
+                )
+            )
+        ],
+        model="gpt-4.1-mini",
+        usage=None,
+    )
+
+    provider = OpenAILLMProvider(client=client)
+
+    with pytest.raises(
+        LLMProviderError,
+        match="The LLM returned an invalid response structure",
+    ):
+        await provider.generate(
+            LLMRequest(
+                system_prompt="System prompt",
+                user_prompt="User prompt",
+                model="gpt-4.1-mini",
+            )
+        )
+
+
+@pytest.mark.parametrize("abstained", [None, 0, 1, "true", "false"])
+@pytest.mark.asyncio
+async def test_generate_rejects_non_boolean_abstained(
+    abstained: object,
+) -> None:
+    client = AsyncMock()
+    client.chat.completions.create.return_value = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content=json.dumps(
+                        {
+                            "content": "Answer",
+                            "evidence_ids": ["ev_001"],
+                            "abstained": abstained,
+                        }
+                    ),
                     refusal=None,
                 )
             )
@@ -252,7 +375,13 @@ async def test_generate_rejects_non_list_evidence_ids() -> None:
         choices=[
             SimpleNamespace(
                 message=SimpleNamespace(
-                    content='{"content": "Answer", "evidence_ids": "ev_001"}',
+                    content=json.dumps(
+                        {
+                            "content": "Answer",
+                            "evidence_ids": "ev_001",
+                            "abstained": False,
+                        }
+                    ),
                     refusal=None,
                 )
             )
@@ -283,7 +412,13 @@ async def test_generate_rejects_non_string_evidence_ids() -> None:
         choices=[
             SimpleNamespace(
                 message=SimpleNamespace(
-                    content='{"content": "Answer", "evidence_ids": [123]}',
+                    content=json.dumps(
+                        {
+                            "content": "Answer",
+                            "evidence_ids": [123],
+                            "abstained": False,
+                        }
+                    ),
                     refusal=None,
                 )
             )
@@ -314,8 +449,12 @@ async def test_generate_rejects_duplicate_evidence_ids() -> None:
         choices=[
             SimpleNamespace(
                 message=SimpleNamespace(
-                    content=(
-                        '{"content": "Answer", "evidence_ids": ["ev_001", "ev_001"]}'
+                    content=json.dumps(
+                        {
+                            "content": "Answer",
+                            "evidence_ids": ["ev_001", "ev_001"],
+                            "abstained": False,
+                        }
                     ),
                     refusal=None,
                 )

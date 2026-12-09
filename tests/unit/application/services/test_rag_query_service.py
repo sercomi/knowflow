@@ -107,6 +107,7 @@ def service_dependencies(
         return_value=LLMResponse(
             content="KnowFlow is a document management platform.",
             evidence_ids=("ev_001",),
+            abstained=False,
             model="gpt-4.1-mini",
             input_tokens=100,
             output_tokens=20,
@@ -233,6 +234,7 @@ async def test_execute_ignores_unknown_evidence_ids(
     service_dependencies["llm_provider"].generate.return_value = LLMResponse(
         content="Some answer.",
         evidence_ids=("ev_001", "unknown_evidence"),
+        abstained=False,
         model="gpt-4.1-mini",
         input_tokens=100,
         output_tokens=20,
@@ -317,6 +319,7 @@ async def test_execute_abstains_when_llm_returns_no_evidence_ids(
     service_dependencies["llm_provider"].generate.return_value = LLMResponse(
         content="An unsupported answer.",
         evidence_ids=(),
+        abstained=False,
         model="gpt-4.1-mini",
         input_tokens=100,
         output_tokens=20,
@@ -335,6 +338,39 @@ async def test_execute_abstains_when_llm_returns_no_evidence_ids(
 
 
 @pytest.mark.asyncio
+async def test_execute_abstains_when_llm_explicitly_abstains(
+    rag_query_service: RAGQueryService,
+    rag_query: RAGQuery,
+    rag_config: RAGConfig,
+    service_dependencies: dict,
+) -> None:
+    service_dependencies["llm_provider"].generate.return_value = LLMResponse(
+        content="The available evidence is insufficient to answer this question.",
+        evidence_ids=("ev_001",),
+        abstained=True,
+        model="gpt-4.1-mini",
+        input_tokens=100,
+        output_tokens=20,
+        latency_ms=250,
+    )
+
+    result = await rag_query_service.execute(
+        query=rag_query,
+        config=rag_config,
+    )
+
+    assert result.abstained is True
+    assert result.citations == ()
+    assert result.answer == (
+        "The available evidence is insufficient to answer this question."
+    )
+    assert result.input_tokens == 100
+    assert result.output_tokens == 20
+    assert result.latency_ms == 250
+    service_dependencies["llm_provider"].generate.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_execute_abstains_when_all_evidence_ids_are_unknown(
     rag_query_service: RAGQueryService,
     rag_query: RAGQuery,
@@ -344,6 +380,7 @@ async def test_execute_abstains_when_all_evidence_ids_are_unknown(
     service_dependencies["llm_provider"].generate.return_value = LLMResponse(
         content="An unsupported answer.",
         evidence_ids=("unknown_1", "unknown_2"),
+        abstained=False,
         model="gpt-4.1-mini",
         input_tokens=100,
         output_tokens=20,

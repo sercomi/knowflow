@@ -7,6 +7,7 @@ def create_llm_response(**overrides: object) -> LLMResponse:
     values: dict[str, object] = {
         "content": "Python is a programming language.",
         "evidence_ids": ("E1", "E2"),
+        "abstained": False,
         "model": "test-model",
         "input_tokens": 150,
         "output_tokens": 80,
@@ -21,10 +22,24 @@ def test_create_llm_response() -> None:
 
     assert response.content == "Python is a programming language."
     assert response.evidence_ids == ("E1", "E2")
+    assert response.abstained is False
     assert response.model == "test-model"
     assert response.input_tokens == 150
     assert response.output_tokens == 80
     assert response.latency_ms == 1200
+
+
+@pytest.mark.parametrize("abstained", [True, False])
+def test_llm_response_accepts_abstained_values(abstained: bool) -> None:
+    response = create_llm_response(abstained=abstained)
+
+    assert response.abstained is abstained
+
+
+@pytest.mark.parametrize("abstained", [None, 0, 1, "true", "false"])
+def test_llm_response_rejects_non_boolean_abstained(abstained: object) -> None:
+    with pytest.raises(TypeError, match="abstained must be a boolean"):
+        create_llm_response(abstained=abstained)
 
 
 @pytest.mark.parametrize("content", ["", " ", "   "])

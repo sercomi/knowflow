@@ -132,6 +132,16 @@ class RAGQueryService:
             )
         )
 
+        if llm_response.abstained:
+            return RAGResponse(
+                answer=llm_response.content,
+                citations=(),
+                input_tokens=llm_response.input_tokens,
+                output_tokens=llm_response.output_tokens,
+                latency_ms=llm_response.latency_ms,
+                abstained=True,
+            )
+
         contexts_by_id = {
             evidence.evidence_id: evidence.context
             for evidence in built_context.evidences
