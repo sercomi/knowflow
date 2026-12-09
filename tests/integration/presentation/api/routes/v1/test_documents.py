@@ -1,13 +1,16 @@
 from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import httpx2
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tests.conftest import AuthenticatedOrganization
-from tests.integration.helpers import create_organization
 
+from knowflow.application.dto.process_document_version_result import (
+    ProcessDocumentVersionResult,
+)
 from knowflow.application.use_cases.documents.deactivate_document import (
     DeactivateDocument,
 )
@@ -16,6 +19,7 @@ from knowflow.domain.entities.document import Document
 from knowflow.domain.entities.document_version import DocumentVersion
 from knowflow.domain.entities.membership import Membership
 from knowflow.domain.enums.membership_role import MembershipRole
+from knowflow.domain.exceptions import EntityNotFoundError
 from knowflow.infrastructure.database.models.document import DocumentModel
 from knowflow.infrastructure.database.models.document_version import (
     DocumentVersionModel,
@@ -28,6 +32,11 @@ from knowflow.infrastructure.database.models.organization import (
 )
 from knowflow.infrastructure.database.models.user import UserModel
 from knowflow.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
+from knowflow.presentation.api.dependencies.documents import (
+    get_process_document_version,
+)
+from tests.conftest import AuthenticatedOrganization
+from tests.integration.helpers import create_organization
 
 
 @pytest.mark.asyncio
@@ -1022,3 +1031,269 @@ async def test_member_cannot_deactivate_document(
         headers=owner_headers,
     )
     assert detail_response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_process_document_version_returns_created_chunks(
+    client: httpx2.AsyncClient,
+    authenticated_organization: AuthenticatedOrganization,
+    app: FastAPI,
+) -> None:
+    context = authenticated_organization
+    headers = {"Authorization": f"Bearer {context.access_token}"}
+    base_url = f"/api/v1/organizations/{context.organization_id}/documents"
+
+    upload_response = await client.post(
+        base_url,
+        headers=headers,
+        files={
+            "file": (
+                "architecture.txt",
+                b"KnowFlow architecture documentation",
+                "text/plain",
+            )
+        },
+    )
+
+    assert upload_response.status_code == 201
+
+    payload = upload_response.json()
+    document_id = UUID(payload["document"]["id"])
+    version_id = UUID(payload["version"]["id"])
+
+    process_use_case = AsyncMock()
+    process_use_case.execute.return_value = ProcessDocumentVersionResult(
+        document_id=document_id,
+        document_version_id=version_id,
+        chunks_created=3,
+    )
+
+    app.dependency_overrides[get_process_document_version] = lambda: process_use_case
+
+    response = await client.post(
+        f"{base_url}/{document_id}/versions/{version_id}/process",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "document_id": str(document_id),
+        "document_version_id": str(version_id),
+        "chunks_created": 3,
+    }
+
+    process_use_case.execute.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_process_document_version_requires_authentication(
+    client: httpx2.AsyncClient,
+    authenticated_organization: AuthenticatedOrganization,
+) -> None:
+    context = authenticated_organization
+
+    response = await client.post(
+        f"/api/v1/organizations/{context.organization_id}"
+        f"/documents/{uuid4()}/versions/{uuid4()}/process",
+    )
+
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_process_document_version_rejects_non_member(
+    client: httpx2.AsyncClient,
+    authenticated_organization: AuthenticatedOrganization,
+    app: FastAPI,
+) -> None:
+    context = authenticated_organization
+
+    email = f"{uuid4().hex}@example.com"
+    password = "SecurePassword123!"
+
+    register_response = await client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": password},
+    )
+    assert register_response.status_code == 201
+
+    app.dependency_overrides[get_process_document_version] = lambda: AsyncMock()
+
+    login_response = await client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": password},
+    )
+    assert login_response.status_code == 200
+
+    response = await client.post(
+        f"/api/v1/organizations/{context.organization_id}"
+        f"/documents/{uuid4()}/versions/{uuid4()}/process",
+        headers={"Authorization": (f"Bearer {login_response.json()['access_token']}")},
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_process_document_version_rejects_nonexistent_document(
+    client: httpx2.AsyncClient,
+    authenticated_organization: AuthenticatedOrganization,
+    app: FastAPI,
+) -> None:
+    context = authenticated_organization
+    process_use_case = AsyncMock()
+
+    app.dependency_overrides[get_process_document_version] = lambda: process_use_case
+
+    response = await client.post(
+        f"/api/v1/organizations/{context.organization_id}"
+        f"/documents/{uuid4()}/versions/{uuid4()}/process",
+        headers={
+            "Authorization": f"Bearer {context.access_token}",
+        },
+    )
+
+    assert response.status_code == 404
+    process_use_case.execute.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_process_document_version_rejects_nonexistent_version(
+    client: httpx2.AsyncClient,
+    authenticated_organization: AuthenticatedOrganization,
+    app: FastAPI,
+) -> None:
+    context = authenticated_organization
+    headers = {"Authorization": f"Bearer {context.access_token}"}
+
+    upload_response = await client.post(
+        f"/api/v1/organizations/{context.organization_id}/documents",
+        headers=headers,
+        files={
+            "file": (
+                "architecture.txt",
+                b"KnowFlow architecture documentation",
+                "text/plain",
+            )
+        },
+    )
+    assert upload_response.status_code == 201
+
+    document_id = UUID(upload_response.json()["document"]["id"])
+    process_use_case = AsyncMock()
+
+    process_use_case = AsyncMock()
+    process_use_case.execute.side_effect = EntityNotFoundError(
+        "Document version not found"
+    )
+
+    app.dependency_overrides[get_process_document_version] = lambda: process_use_case
+
+    response = await client.post(
+        f"/api/v1/organizations/{context.organization_id}"
+        f"/documents/{document_id}/versions/{uuid4()}/process",
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+    process_use_case.execute.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_process_document_version_rejects_version_from_another_document(
+    client: httpx2.AsyncClient,
+    authenticated_organization: AuthenticatedOrganization,
+    app: FastAPI,
+) -> None:
+    context = authenticated_organization
+    headers = {"Authorization": f"Bearer {context.access_token}"}
+    base_url = f"/api/v1/organizations/{context.organization_id}/documents"
+
+    first_upload = await client.post(
+        base_url,
+        headers=headers,
+        files={
+            "file": (
+                "first.txt",
+                b"First document content",
+                "text/plain",
+            )
+        },
+    )
+    assert first_upload.status_code == 201
+
+    second_upload = await client.post(
+        base_url,
+        headers=headers,
+        files={
+            "file": (
+                "second.txt",
+                b"Second document content",
+                "text/plain",
+            )
+        },
+    )
+    assert second_upload.status_code == 201
+
+    first_document_id = UUID(first_upload.json()["document"]["id"])
+    second_version_id = UUID(second_upload.json()["version"]["id"])
+
+    process_use_case = AsyncMock()
+    process_use_case.execute.side_effect = EntityNotFoundError(
+        "Document version not found"
+    )
+
+    app.dependency_overrides[get_process_document_version] = lambda: process_use_case
+
+    response = await client.post(
+        f"{base_url}/{first_document_id}/versions/{second_version_id}/process",
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+    process_use_case.execute.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_process_document_version_rejects_inactive_document(
+    client: httpx2.AsyncClient,
+    authenticated_organization: AuthenticatedOrganization,
+    app: FastAPI,
+) -> None:
+    context = authenticated_organization
+    headers = {"Authorization": f"Bearer {context.access_token}"}
+    base_url = f"/api/v1/organizations/{context.organization_id}/documents"
+
+    upload_response = await client.post(
+        base_url,
+        headers=headers,
+        files={
+            "file": (
+                "architecture.txt",
+                b"KnowFlow architecture documentation",
+                "text/plain",
+            )
+        },
+    )
+    assert upload_response.status_code == 201
+
+    payload = upload_response.json()
+    document_id = UUID(payload["document"]["id"])
+    version_id = UUID(payload["version"]["id"])
+
+    deactivate_response = await client.delete(
+        f"{base_url}/{document_id}",
+        headers=headers,
+    )
+    assert deactivate_response.status_code == 204
+
+    process_use_case = AsyncMock()
+    app.dependency_overrides[get_process_document_version] = lambda: process_use_case
+
+    response = await client.post(
+        f"{base_url}/{document_id}/versions/{version_id}/process",
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+    process_use_case.execute.assert_not_awaited()

@@ -9,6 +9,9 @@ from knowflow.domain.entities.organization import Organization
 from knowflow.domain.entities.user import User
 from knowflow.domain.enums.membership_role import MembershipRole
 from knowflow.infrastructure.database.models import OrganizationModel
+from knowflow.infrastructure.database.repositories import (
+    SqlAlchemyDocumentChunkRepository,
+)
 from knowflow.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 
 
@@ -148,3 +151,14 @@ async def test_unit_of_work_rolls_back_when_exception_occurs_after_commit(
         persisted_organization = result.scalar_one()
 
     assert persisted_organization.name == "Initial name"
+
+
+@pytest.mark.integration
+async def test_unit_of_work_initializes_document_chunk_repository(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        assert isinstance(
+            uow.document_chunks,
+            SqlAlchemyDocumentChunkRepository,
+        )

@@ -33,7 +33,11 @@ class DefaultChunkPageMapper:
             page_numbers = tuple(
                 page_number
                 for page_number, page_start, page_end in page_intervals
-                if chunk.start_char < page_end and chunk.end_char > page_start
+                if (
+                    page_start < page_end
+                    and chunk.start_char < page_end
+                    and chunk.end_char > page_start
+                )
             )
 
             mapped_chunks.append(

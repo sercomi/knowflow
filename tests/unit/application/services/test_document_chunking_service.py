@@ -3,6 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from knowflow.application.services.chunk_page_mapper import DefaultChunkPageMapper
 from knowflow.application.services.document_chunking_service import (
     DocumentChunkingService,
 )
@@ -10,6 +11,9 @@ from knowflow.domain.value_objects.chunking_config import ChunkingConfig
 from knowflow.domain.value_objects.document_chunk import DocumentChunk
 from knowflow.domain.value_objects.extracted_document import ExtractedDocument
 from knowflow.domain.value_objects.extracted_page import ExtractedPage
+from knowflow.infrastructure.chunking.recursive_character_chunker import (
+    RecursiveCharacterDocumentChunker,
+)
 
 
 @pytest.fixture
@@ -183,3 +187,38 @@ def test_chunk_propagates_page_mapper_errors(
         service.chunk(extracted_document)
 
     page_mapper.map_pages.assert_called_once()
+
+
+def test_chunk_preserves_offsets_and_page_numbers(
+    config: ChunkingConfig,
+) -> None:
+    text = "First page\n\nSecond page"
+
+    document = ExtractedDocument(
+        text=text,
+        pages=(
+            ExtractedPage(page_number=1, text="First page"),
+            ExtractedPage(page_number=2, text="Second page"),
+        ),
+        source_filename="document.pdf",
+        content_type="application/pdf",
+        extraction_method="pymupdf",
+        extracted_at=datetime.now(UTC),
+        character_count=len(text),
+    )
+
+    service = DocumentChunkingService(
+        chunker=RecursiveCharacterDocumentChunker(),
+        page_mapper=DefaultChunkPageMapper(),
+        config=config,
+    )
+
+    chunks = service.chunk(document)
+
+    assert len(chunks) == 1
+    chunk = chunks[0]
+
+    assert chunk.content == text[chunk.start_char : chunk.end_char]
+    assert chunk.start_char == 0
+    assert chunk.end_char == len(text)
+    assert chunk.page_numbers == (1, 2)

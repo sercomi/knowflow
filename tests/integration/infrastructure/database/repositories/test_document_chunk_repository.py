@@ -2,9 +2,6 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy.exc import IntegrityError
-from tests.integration.infrastructure.database.repositories.helpers import (
-    create_document_version,
-)
 
 from knowflow.application.dto.embedded_document_chunk import (
     EmbeddedDocumentChunk,
@@ -13,6 +10,9 @@ from knowflow.domain.value_objects.document_chunk import DocumentChunk
 from knowflow.domain.value_objects.embedding import Embedding
 from knowflow.infrastructure.database.repositories.document_chunk_repository import (
     SqlAlchemyDocumentChunkRepository,
+)
+from tests.integration.infrastructure.database.repositories.helpers import (
+    create_document_version,
 )
 
 

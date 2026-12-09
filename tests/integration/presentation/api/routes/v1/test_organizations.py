@@ -4,7 +4,6 @@ import httpx2
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tests.conftest import AuthenticatedOrganization
 
 from knowflow.application.use_cases.organizations import AddMember, AddMemberCommand
 from knowflow.domain.enums.membership_role import MembershipRole
@@ -12,6 +11,7 @@ from knowflow.infrastructure.database.models import UserModel
 from knowflow.infrastructure.database.models.membership import MembershipModel
 from knowflow.infrastructure.database.models.organization import OrganizationModel
 from knowflow.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
+from tests.conftest import AuthenticatedOrganization
 
 
 @pytest.mark.asyncio

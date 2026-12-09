@@ -3,9 +3,6 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import update
-from tests.integration.infrastructure.database.repositories.helpers import (
-    create_document_version,
-)
 
 from knowflow.application.dto.embedded_document_chunk import (
     EmbeddedDocumentChunk,
@@ -22,6 +19,9 @@ from knowflow.infrastructure.database.repositories.chunk_search_repository impor
 )
 from knowflow.infrastructure.database.repositories.document_chunk_repository import (
     SqlAlchemyDocumentChunkRepository,
+)
+from tests.integration.infrastructure.database.repositories.helpers import (
+    create_document_version,
 )
 
 

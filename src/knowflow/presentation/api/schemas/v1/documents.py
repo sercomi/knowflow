@@ -34,3 +34,9 @@ class UploadDocumentResponse(BaseModel):
     document: DocumentResponse
     version: DocumentVersionResponse
     created: bool
+
+
+class ProcessDocumentVersionResponse(BaseModel):
+    document_id: UUID
+    document_version_id: UUID
+    chunks_created: int
