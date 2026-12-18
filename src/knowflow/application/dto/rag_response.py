@@ -11,6 +11,7 @@ class RAGResponse:
     output_tokens: int
     latency_ms: int
     abstained: bool = False
+    evaluation_contexts: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.answer or not self.answer.strip():
@@ -25,3 +26,10 @@ class RAGResponse:
             raise TypeError("citations must contain Citation instances")
         if not isinstance(self.abstained, bool):
             raise TypeError("abstained must be a boolean")
+        if not isinstance(self.evaluation_contexts, tuple):
+            raise TypeError("evaluation_contexts must be a tuple")
+        if any(
+            not isinstance(context, str) or not context.strip()
+            for context in self.evaluation_contexts
+        ):
+            raise ValueError("evaluation_contexts must contain non-empty strings")

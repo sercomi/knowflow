@@ -1,5 +1,7 @@
 import hashlib
 from pathlib import Path
+from typing import cast
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
@@ -8,11 +10,15 @@ from sqlalchemy import select as sqlalchemy_select
 from knowflow.application.dto.embedded_document_chunk import (
     EmbeddedDocumentChunk,
 )
+from knowflow.application.dto.embedding_provider_result import (
+    EmbeddingProviderResult,
+)
 from knowflow.application.dto.llm_request import LLMRequest
 from knowflow.application.dto.llm_response import LLMResponse
 from knowflow.application.dto.rag_config import RAGConfig
 from knowflow.application.dto.rag_query import RAGQuery
 from knowflow.application.ports.llm_provider import LLMProvider
+from knowflow.application.ports.metrics_recorder import MetricsRecorder
 from knowflow.application.services.context_builder import ContextBuilder
 from knowflow.application.services.embedding_generation_service import (
     EmbeddingGenerationService,
@@ -52,8 +58,13 @@ class FakeEmbeddingProvider:
         self,
         *,
         texts: tuple[str, ...],
-    ) -> tuple[Embedding, ...]:
-        return tuple(self._embedding for _ in texts)
+    ) -> EmbeddingProviderResult:
+        return EmbeddingProviderResult(
+            embeddings=tuple(self._embedding for _ in texts),
+            provider="fake",
+            model=self._embedding.model,
+            input_tokens=len(texts) * 10,
+        )
 
 
 class FakeLLMProvider:
@@ -85,6 +96,7 @@ class FakeLLMProvider:
             raise AssertionError("No evidence IDs available")
 
         return LLMResponse(
+            provider="fake",
             content="La política establece una retención de 30 días.",
             evidence_ids=(evidence_ids[0],),
             abstained=False,
@@ -151,6 +163,7 @@ def build_rag_query_service(
     retrieval_service = RetrievalService(
         uow=SqlAlchemyUnitOfWork(session_factory),
         embedding_service=embedding_service,
+        metrics_recorder=cast(MetricsRecorder, AsyncMock()),
     )
 
     return RAGQueryService(
@@ -162,6 +175,7 @@ def build_rag_query_service(
         prompt_builder=RAGPromptBuilder(),
         llm_provider=llm_provider,
         token_counter=token_counter,
+        metrics_recorder=cast(MetricsRecorder, AsyncMock()),
     )
 
 
@@ -182,7 +196,6 @@ async def test_rag_query_returns_answer_with_verifiable_citations(
     response = await service.execute(
         query=RAGQuery(
             organization_id=organization_id,
-            requester_id=uuid4(),
             query="¿Cuál es el periodo de retención?",
         ),
         config=RAGConfig(
@@ -314,7 +327,6 @@ async def test_rag_query_does_not_retrieve_other_organization_evidence(
     response = await service.execute(
         query=RAGQuery(
             organization_id=organization_a,
-            requester_id=uuid4(),
             query="¿Cuál es la política de retención?",
         ),
         config=RAGConfig(
@@ -365,7 +377,6 @@ async def test_rag_query_abstains_when_no_evidence_is_found(
     response = await service.execute(
         query=RAGQuery(
             organization_id=organization_id,
-            requester_id=uuid4(),
             query="¿Cuál es la política de vacaciones?",
         ),
         config=RAGConfig(
@@ -397,6 +408,7 @@ async def test_rag_query_respects_llm_abstention(
     class AbstainingLLMProvider:
         async def generate(self, request: LLMRequest) -> LLMResponse:
             return LLMResponse(
+                provider="fake",
                 content="La evidencia disponible no permite responder.",
                 evidence_ids=(),
                 abstained=True,
@@ -415,7 +427,6 @@ async def test_rag_query_respects_llm_abstention(
     response = await service.execute(
         query=RAGQuery(
             organization_id=organization_id,
-            requester_id=uuid4(),
             query="¿Cuál es el periodo de retención?",
         ),
         config=RAGConfig(
@@ -496,7 +507,6 @@ async def test_rag_query_ignores_inactive_documents(
     response = await service.execute(
         query=RAGQuery(
             organization_id=organization_id,
-            requester_id=uuid4(),
             query="¿Cuál es el periodo de retención?",
         ),
         config=RAGConfig(
@@ -579,7 +589,6 @@ async def test_rag_query_retrieves_only_latest_document_version(
     response = await service.execute(
         query=RAGQuery(
             organization_id=organization_id,
-            requester_id=uuid4(),
             query="¿Cuál es el periodo de retención?",
         ),
         config=RAGConfig(

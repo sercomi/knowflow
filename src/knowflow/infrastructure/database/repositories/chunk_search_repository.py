@@ -43,6 +43,7 @@ class SqlAlchemyChunkSearchRepository(ChunkSearchRepository):
 
         statement = (
             select(
+                DocumentChunkModel.id.label("chunk_id"),
                 DocumentModel.id.label("document_id"),
                 DocumentVersionModel.id.label("document_version_id"),
                 DocumentChunkModel.chunk_index,
@@ -117,6 +118,7 @@ class SqlAlchemyChunkSearchRepository(ChunkSearchRepository):
 
         statement = (
             select(
+                DocumentChunkModel.id.label("chunk_id"),
                 DocumentModel.id.label("document_id"),
                 DocumentVersionModel.id.label("document_version_id"),
                 DocumentChunkModel.chunk_index,
@@ -204,6 +206,7 @@ class SqlAlchemyChunkSearchRepository(ChunkSearchRepository):
 
         return tuple(
             ChunkSearchResult(
+                chunk_id=results[key].chunk_id,
                 document_id=results[key].document_id,
                 document_version_id=results[key].document_version_id,
                 chunk_index=results[key].chunk_index,
@@ -224,6 +227,7 @@ class SqlAlchemyChunkSearchRepository(ChunkSearchRepository):
     @staticmethod
     def _to_search_result(row: RowMapping) -> ChunkSearchResult:
         return ChunkSearchResult(
+            chunk_id=row.chunk_id,
             document_id=row.document_id,
             document_version_id=row.document_version_id,
             chunk_index=row.chunk_index,

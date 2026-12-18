@@ -1,6 +1,8 @@
 from typing import Protocol
 
-from knowflow.domain.value_objects.embedding import Embedding
+from knowflow.application.dto.embedding_provider_result import (
+    EmbeddingProviderResult,
+)
 
 
 class EmbeddingProvider(Protocol):
@@ -8,4 +10,4 @@ class EmbeddingProvider(Protocol):
         self,
         *,
         texts: tuple[str, ...],
-    ) -> tuple[Embedding, ...]: ...
+    ) -> EmbeddingProviderResult: ...

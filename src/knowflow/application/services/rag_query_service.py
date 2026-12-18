@@ -1,13 +1,19 @@
+from datetime import UTC, datetime
+from time import perf_counter
+
 from knowflow.application.dto.citation import Citation
 from knowflow.application.dto.llm_request import LLMRequest
+from knowflow.application.dto.operation_metric import OperationMetric
 from knowflow.application.dto.rag_config import RAGConfig
 from knowflow.application.dto.rag_query import RAGQuery
 from knowflow.application.dto.rag_response import RAGResponse
 from knowflow.application.dto.rag_token_budget import RAGTokenBudget
+from knowflow.application.dto.retrieved_context import RetrievedContext
 from knowflow.application.exceptions.no_evidence_fits_token_budget import (
     NoEvidenceFitsTokenBudget,
 )
 from knowflow.application.ports.llm_provider import LLMProvider
+from knowflow.application.ports.metrics_recorder import MetricsRecorder
 from knowflow.application.ports.token_counter import TokenCounter
 from knowflow.application.services.context_builder import ContextBuilder
 from knowflow.application.services.rag_prompt_builder import RAGPromptBuilder
@@ -27,6 +33,7 @@ class RAGQueryService:
         prompt_builder: RAGPromptBuilder,
         llm_provider: LLMProvider,
         token_counter: TokenCounter,
+        metrics_recorder: MetricsRecorder,
         safety_margin_tokens: int = 256,
     ) -> None:
         if safety_margin_tokens < 0:
@@ -38,15 +45,23 @@ class RAGQueryService:
         self._prompt_builder = prompt_builder
         self._llm_provider = llm_provider
         self._token_counter = token_counter
+        self._metrics_recorder = metrics_recorder
         self._safety_margin_tokens = safety_margin_tokens
 
-    async def execute(self, *, query: RAGQuery, config: RAGConfig) -> RAGResponse:
+    async def execute(
+        self,
+        *,
+        query: RAGQuery,
+        config: RAGConfig,
+        contexts: tuple[RetrievedContext, ...] | None = None,
+    ) -> RAGResponse:
 
-        contexts = await self._retrieval_service.retrieve(
-            organization_id=query.organization_id,
-            query=query.query,
-            limit=config.retrieval_limit,
-        )
+        if contexts is None:
+            contexts = await self._retrieval_service.retrieve(
+                organization_id=query.organization_id,
+                query=query.query,
+                limit=config.retrieval_limit,
+            )
 
         if not contexts:
             return RAGResponse(
@@ -122,13 +137,49 @@ class RAGQueryService:
                 abstained=True,
             )
 
-        llm_response = await self._llm_provider.generate(
-            LLMRequest(
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
-                model=config.model,
-                temperature=config.temperature,
-                max_tokens=config.max_output_tokens,
+        started_at = perf_counter()
+
+        try:
+            llm_response = await self._llm_provider.generate(
+                LLMRequest(
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    model=config.model,
+                    temperature=config.temperature,
+                    max_tokens=config.max_output_tokens,
+                )
+            )
+        except Exception as exc:
+            await self._metrics_recorder.record(
+                OperationMetric(
+                    organization_id=query.organization_id,
+                    operation="rag_generation",
+                    provider=None,
+                    model=None,
+                    latency_ms=int((perf_counter() - started_at) * 1000),
+                    input_tokens=0,
+                    output_tokens=0,
+                    estimated_cost=None,
+                    status="error",
+                    error_type=type(exc).__name__,
+                    created_at=datetime.now(UTC),
+                )
+            )
+            raise
+
+        await self._metrics_recorder.record(
+            OperationMetric(
+                organization_id=query.organization_id,
+                operation="rag_generation",
+                provider=llm_response.provider,
+                model=llm_response.model,
+                latency_ms=llm_response.latency_ms,
+                input_tokens=llm_response.input_tokens,
+                output_tokens=llm_response.output_tokens,
+                estimated_cost=None,
+                status="success",
+                error_type=None,
+                created_at=datetime.now(UTC),
             )
         )
 
@@ -168,6 +219,7 @@ class RAGQueryService:
                 evidence_id=evidence_id,
                 document_id=contexts_by_id[evidence_id].document_id,
                 document_version_id=contexts_by_id[evidence_id].document_version_id,
+                chunk_id=contexts_by_id[evidence_id].chunk_id,
                 chunk_index=contexts_by_id[evidence_id].chunk_index,
                 content=contexts_by_id[evidence_id].content,
                 page_numbers=contexts_by_id[evidence_id].page_numbers,
@@ -184,4 +236,7 @@ class RAGQueryService:
             output_tokens=llm_response.output_tokens,
             latency_ms=llm_response.latency_ms,
             abstained=False,
+            evaluation_contexts=tuple(
+                evidence.context.content for evidence in built_context.evidences
+            ),
         )

@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4.1-mini"
     openai_timeout: float = Field(default=30.0, gt=0)
     openai_max_retries: int = Field(default=2, ge=0)
+    openai_evaluation_model: str = "gpt-4.1-mini"
+    openai_evaluation_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    openai_evaluation_timeout: float = Field(default=30.0, gt=0)
 
     embedding_batch_size: int = Field(default=100, gt=0)
 
@@ -49,7 +52,11 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET_KEY must be configured")
         return value
 
-    @field_validator("openai_embedding_model", "openai_model")
+    @field_validator(
+        "openai_embedding_model",
+        "openai_model",
+        "openai_evaluation_model",
+    )
     @classmethod
     def validate_openai_models(cls, value: str) -> str:
         if not value.strip():

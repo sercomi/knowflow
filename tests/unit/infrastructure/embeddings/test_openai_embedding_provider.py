@@ -32,13 +32,16 @@ async def test_embed_texts_returns_embeddings_in_input_order(
             data=[
                 MagicMock(index=1, embedding=[0.4, 0.5, 0.6]),
                 MagicMock(index=0, embedding=[0.1, 0.2, 0.3]),
-            ]
+            ],
+            usage=MagicMock(prompt_tokens=10),
         )
     )
 
-    result = await provider.embed_texts(texts=("First text", "Second text"))
+    result = await provider.embed_texts(
+        texts=("First text", "Second text"),
+    )
 
-    assert result == (
+    assert result.embeddings == (
         Embedding(
             vector=(0.1, 0.2, 0.3),
             model="text-embedding-3-small",
@@ -48,6 +51,9 @@ async def test_embed_texts_returns_embeddings_in_input_order(
             model="text-embedding-3-small",
         ),
     )
+    assert result.provider == "openai"
+    assert result.model == "text-embedding-3-small"
+    assert result.input_tokens == 10
 
     client.embeddings.create.assert_awaited_once_with(
         model="text-embedding-3-small",
@@ -57,13 +63,17 @@ async def test_embed_texts_returns_embeddings_in_input_order(
 
 
 @pytest.mark.asyncio
-async def test_embed_texts_returns_empty_tuple_without_api_call(
+async def test_embed_texts_returns_empty_result_without_api_call(
     client,
     provider,
 ):
     result = await provider.embed_texts(texts=())
 
-    assert result == ()
+    assert result.embeddings == ()
+    assert result.provider == "openai"
+    assert result.model == "text-embedding-3-small"
+    assert result.input_tokens == 0
+
     client.embeddings.create.assert_not_called()
 
 
@@ -72,7 +82,7 @@ async def test_embed_texts_rejects_blank_text(
     client,
     provider,
 ):
-    with pytest.raises(ValueError, match="texts cannot be empty"):
+    with pytest.raises(ValueError, match="Texts must not contain empty values"):
         await provider.embed_texts(texts=("Valid text", "   "))
 
     client.embeddings.create.assert_not_called()
@@ -87,12 +97,15 @@ async def test_embed_texts_rejects_response_count_mismatch(
         return_value=MagicMock(
             data=[
                 MagicMock(index=0, embedding=[0.1, 0.2, 0.3]),
-            ]
+            ],
+            usage=MagicMock(prompt_tokens=5),
         )
     )
 
     with pytest.raises(
         ValueError,
-        match="response count does not match",
+        match="Embedding count does not match input count",
     ):
-        await provider.embed_texts(texts=("First text", "Second text"))
+        await provider.embed_texts(
+            texts=("First text", "Second text"),
+        )

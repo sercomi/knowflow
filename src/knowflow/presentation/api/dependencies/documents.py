@@ -47,6 +47,9 @@ from knowflow.infrastructure.extraction.document_extractor_factory import (
 from knowflow.infrastructure.extraction.text_normalizer import (
     DefaultDocumentTextNormalizer,
 )
+from knowflow.presentation.api.dependencies.observability import (
+    get_metrics_recorder,
+)
 
 
 def get_upload_document(request: Request) -> UploadDocument:
@@ -115,4 +118,5 @@ def get_process_document_version(
             provider=embedding_provider,
             batch_size=settings.embedding_batch_size,
         ),
+        metrics_recorder=get_metrics_recorder(request),
     )

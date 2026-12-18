@@ -13,6 +13,9 @@ from knowflow.infrastructure.database.base import Base
 
 if TYPE_CHECKING:
     from knowflow.infrastructure.database.models.document import DocumentModel
+    from knowflow.infrastructure.database.models.evaluation_dataset import (
+        EvaluationDatasetModel,
+    )
     from knowflow.infrastructure.database.models.membership import MembershipModel
 
 
@@ -43,6 +46,11 @@ class OrganizationModel(Base):
     )
 
     documents: Mapped[list[DocumentModel]] = relationship(
+        back_populates="organization",
+        lazy="raise",
+    )
+
+    evaluation_datasets: Mapped[list[EvaluationDatasetModel]] = relationship(
         back_populates="organization",
         lazy="raise",
     )

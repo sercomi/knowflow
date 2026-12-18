@@ -10,6 +10,7 @@ def create_retrieved_context(**overrides: object) -> RetrievedContext:
         "evidence_id": "E1",
         "document_id": uuid4(),
         "document_version_id": uuid4(),
+        "chunk_id": uuid4(),
         "chunk_index": 0,
         "content": "Python is a programming language.",
         "page_numbers": (1, 2),
@@ -25,6 +26,7 @@ def test_create_retrieved_context() -> None:
     context = create_retrieved_context()
 
     assert context.evidence_id == "E1"
+    assert context.chunk_id is not None
     assert context.chunk_index == 0
     assert context.content == "Python is a programming language."
     assert context.page_numbers == (1, 2)

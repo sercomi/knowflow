@@ -40,6 +40,11 @@ class DocumentChunkModel(Base):
             ondelete="RESTRICT",
         ),
         UniqueConstraint(
+            "id",
+            "organization_id",
+            name="uq_document_chunks_id_organization",
+        ),
+        UniqueConstraint(
             "document_version_id",
             "chunk_index",
             name="uq_document_chunks_version_index",

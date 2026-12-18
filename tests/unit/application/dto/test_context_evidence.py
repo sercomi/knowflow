@@ -12,6 +12,7 @@ def retrieved_context() -> RetrievedContext:
         evidence_id="E1",
         document_id=uuid4(),
         document_version_id=uuid4(),
+        chunk_id=uuid4(),
         chunk_index=0,
         content="This is a document chunk.",
         page_numbers=(1, 2),

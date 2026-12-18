@@ -7,6 +7,7 @@ class RetrievedContext:
     evidence_id: str
     document_id: UUID
     document_version_id: UUID
+    chunk_id: UUID
     chunk_index: int
     content: str
     page_numbers: tuple[int, ...]

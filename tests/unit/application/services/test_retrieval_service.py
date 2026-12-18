@@ -4,6 +4,9 @@ from uuid import uuid4
 import pytest
 
 from knowflow.application.dto.chunk_search_result import ChunkSearchResult
+from knowflow.application.dto.embedding_generation_result import (
+    EmbeddingGenerationResult,
+)
 from knowflow.application.services.retrieval_service import RetrievalService
 from knowflow.domain.value_objects.embedding import Embedding
 
@@ -26,6 +29,7 @@ def search_result():
     return ChunkSearchResult(
         document_id=uuid4(),
         document_version_id=uuid4(),
+        chunk_id=uuid4(),
         chunk_index=0,
         content="KnowFlow utiliza una arquitectura modular.",
         start_char=0,
@@ -38,7 +42,12 @@ def search_result():
 @pytest.fixture
 def embedding_service(embedding):
     service = AsyncMock()
-    service.generate.return_value = (embedding,)
+    service.generate.return_value = EmbeddingGenerationResult(
+        embeddings=(embedding,),
+        provider="openai",
+        model="text-embedding-3-small",
+        input_tokens=10,
+    )
     return service
 
 
@@ -59,11 +68,17 @@ def uow(repository):
 
 
 @pytest.fixture
-def retrieval_service(uow, embedding_service):
+def retrieval_service(uow, embedding_service, metrics_recorder):
     return RetrievalService(
         uow=uow,
         embedding_service=embedding_service,
+        metrics_recorder=metrics_recorder,
     )
+
+
+@pytest.fixture
+def metrics_recorder():
+    return AsyncMock()
 
 
 @pytest.mark.asyncio
@@ -87,6 +102,7 @@ async def test_retrieve_returns_contexts(
 
     assert context.document_id == search_result.document_id
     assert context.document_version_id == search_result.document_version_id
+    assert context.chunk_id == search_result.chunk_id
     assert context.chunk_index == search_result.chunk_index
     assert context.content == search_result.content
     assert context.page_numbers == search_result.page_numbers
@@ -164,7 +180,12 @@ async def test_retrieve_rejects_unexpected_embedding_count(
     repository,
     organization_id,
 ):
-    embedding_service.generate.return_value = ()
+    embedding_service.generate.return_value = EmbeddingGenerationResult(
+        embeddings=(),
+        provider=None,
+        model=None,
+        input_tokens=0,
+    )
 
     with pytest.raises(
         ValueError,
@@ -214,3 +235,64 @@ async def test_retrieve_propagates_repository_errors(
             query="Pregunta válida",
             limit=10,
         )
+
+
+@pytest.mark.asyncio
+async def test_retrieve_records_embedding_metrics(
+    retrieval_service,
+    metrics_recorder,
+    organization_id,
+):
+    await retrieval_service.retrieve(
+        organization_id=organization_id,
+        query="Pregunta válida",
+        limit=10,
+    )
+
+    metrics_recorder.record.assert_awaited_once()
+
+    metric = metrics_recorder.record.await_args.args[0]
+
+    assert metric.organization_id == organization_id
+    assert metric.operation == "embedding"
+    assert metric.provider == "openai"
+    assert metric.model == "text-embedding-3-small"
+    assert metric.input_tokens == 10
+    assert metric.output_tokens == 0
+    assert metric.status == "success"
+    assert metric.error_type is None
+    assert metric.latency_ms >= 0
+
+
+@pytest.mark.asyncio
+async def test_retrieve_records_embedding_error(
+    retrieval_service,
+    embedding_service,
+    metrics_recorder,
+    repository,
+    organization_id,
+):
+    embedding_service.generate.side_effect = RuntimeError(
+        "Embedding provider unavailable"
+    )
+
+    with pytest.raises(RuntimeError, match="Embedding provider unavailable"):
+        await retrieval_service.retrieve(
+            organization_id=organization_id,
+            query="Pregunta válida",
+            limit=10,
+        )
+
+    metrics_recorder.record.assert_awaited_once()
+
+    metric = metrics_recorder.record.await_args.args[0]
+
+    assert metric.organization_id == organization_id
+    assert metric.operation == "embedding"
+    assert metric.provider is None
+    assert metric.model is None
+    assert metric.status == "error"
+    assert metric.error_type == "RuntimeError"
+    assert metric.latency_ms >= 0
+
+    repository.hybrid_search.assert_not_awaited()

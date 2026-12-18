@@ -12,6 +12,7 @@ def citation() -> Citation:
         evidence_id="evidence-1",
         document_id=uuid4(),
         document_version_id=uuid4(),
+        chunk_id=uuid4(),
         chunk_index=0,
         content="Expected citation content",
         page_numbers=(1, 2),

@@ -5,10 +5,14 @@ from uuid import uuid4
 
 import pytest
 
+from knowflow.application.dto.embedding_generation_result import (
+    EmbeddingGenerationResult,
+)
 from knowflow.application.dto.process_document_version_command import (
     ProcessDocumentVersionCommand,
 )
 from knowflow.application.ports.document_storage import DocumentStorage
+from knowflow.application.ports.metrics_recorder import MetricsRecorder
 from knowflow.application.ports.unit_of_work import UnitOfWork
 from knowflow.application.services.document_chunking_service import (
     DocumentChunkingService,
@@ -80,7 +84,13 @@ class FakeEmbeddingService:
     async def generate(self, *, texts):
         if self.error:
             raise self.error
-        return self.embeddings
+
+        return EmbeddingGenerationResult(
+            embeddings=self.embeddings,
+            provider="openai" if self.embeddings else None,
+            model="text-embedding-3-small" if self.embeddings else None,
+            input_tokens=100 if self.embeddings else 0,
+        )
 
 
 @pytest.fixture
@@ -126,6 +136,7 @@ def create_use_case(
 
     read_uow = FakeUnitOfWork(document=document, version=version)
     write_uow = FakeUnitOfWork()
+    metrics_recorder = AsyncMock()
 
     use_case = ProcessDocumentVersion(
         read_uow=cast(UnitOfWork, read_uow),
@@ -146,6 +157,7 @@ def create_use_case(
                 error=embedding_error,
             ),
         ),
+        metrics_recorder=cast(MetricsRecorder, metrics_recorder),
     )
 
     command = ProcessDocumentVersionCommand(
@@ -278,3 +290,51 @@ async def test_empty_chunks_delete_previous_chunks(identifiers):
     write_uow.document_chunks.delete_by_version.assert_awaited_once()
     write_uow.document_chunks.create_many.assert_awaited_once()
     assert write_uow.committed is True
+
+
+@pytest.mark.asyncio
+async def test_embedding_success_records_metrics(identifiers):
+    use_case, command, _, _ = create_use_case(identifiers)
+
+    metrics_recorder = cast(AsyncMock, use_case._metrics_recorder)
+
+    await use_case.execute(command)
+
+    metrics_recorder.record.assert_awaited_once()
+
+    metric = metrics_recorder.record.await_args.args[0]
+
+    assert metric.organization_id == command.organization_id
+    assert metric.operation == "embedding"
+    assert metric.provider == "openai"
+    assert metric.model == "text-embedding-3-small"
+    assert metric.input_tokens == 100
+    assert metric.output_tokens == 0
+    assert metric.status == "success"
+    assert metric.error_type is None
+    assert metric.latency_ms >= 0
+
+
+@pytest.mark.asyncio
+async def test_embedding_failure_records_metrics(identifiers):
+    use_case, command, _, _ = create_use_case(
+        identifiers,
+        embedding_error=RuntimeError("Embedding provider unavailable"),
+    )
+
+    metrics_recorder = cast(AsyncMock, use_case._metrics_recorder)
+
+    with pytest.raises(RuntimeError, match="Embedding provider unavailable"):
+        await use_case.execute(command)
+
+    metrics_recorder.record.assert_awaited_once()
+
+    metric = metrics_recorder.record.await_args.args[0]
+
+    assert metric.organization_id == command.organization_id
+    assert metric.operation == "embedding"
+    assert metric.provider is None
+    assert metric.model is None
+    assert metric.status == "error"
+    assert metric.error_type == "RuntimeError"
+    assert metric.latency_ms >= 0

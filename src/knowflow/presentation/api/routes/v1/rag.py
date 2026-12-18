@@ -69,7 +69,6 @@ async def query_documents(
         result = await rag_service.execute(
             query=RAGQuery(
                 organization_id=organization_id,
-                requester_id=requester_id,
                 query=body.query,
             ),
             config=RAGConfig(

@@ -28,6 +28,7 @@ def test_citation_response_success() -> None:
         evidence_id="ev_123",
         document_id=uuid4(),
         document_version_id=uuid4(),
+        chunk_id=uuid4(),
         chunk_index=2,
         content="a",
         page_numbers=(1, 3),
@@ -40,6 +41,7 @@ def test_citation_response_success() -> None:
     assert response.evidence_id == citation.evidence_id
     assert response.document_id == citation.document_id
     assert response.document_version_id == citation.document_version_id
+    assert response.chunk_id == citation.chunk_id
     assert response.chunk_index == citation.chunk_index
     assert response.content == citation.content
     assert response.page_numbers == citation.page_numbers
@@ -52,6 +54,7 @@ def test_rag_query_response_success() -> None:
         evidence_id="ev_123",
         document_id=uuid4(),
         document_version_id=uuid4(),
+        chunk_id=uuid4(),
         chunk_index=0,
         content="a",
         page_numbers=(1,),

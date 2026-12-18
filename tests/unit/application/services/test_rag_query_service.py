@@ -23,6 +23,7 @@ def retrieved_contexts() -> tuple[RetrievedContext, ...]:
             evidence_id="ev_001",
             document_id=uuid4(),
             document_version_id=uuid4(),
+            chunk_id=uuid4(),
             chunk_index=0,
             content="KnowFlow is a document management platform.",
             page_numbers=(1,),
@@ -34,6 +35,7 @@ def retrieved_contexts() -> tuple[RetrievedContext, ...]:
             evidence_id="ev_002",
             document_id=uuid4(),
             document_version_id=uuid4(),
+            chunk_id=uuid4(),
             chunk_index=1,
             content="KnowFlow uses retrieval augmented generation.",
             page_numbers=(2,),
@@ -48,7 +50,6 @@ def retrieved_contexts() -> tuple[RetrievedContext, ...]:
 def rag_query() -> RAGQuery:
     return RAGQuery(
         organization_id=uuid4(),
-        requester_id=uuid4(),
         query="What is KnowFlow?",
     )
 
@@ -105,6 +106,7 @@ def service_dependencies(
     llm_provider = Mock()
     llm_provider.generate = AsyncMock(
         return_value=LLMResponse(
+            provider="fake",
             content="KnowFlow is a document management platform.",
             evidence_ids=("ev_001",),
             abstained=False,
@@ -118,6 +120,8 @@ def service_dependencies(
     token_counter = Mock()
     token_counter.count_tokens.return_value = 100
 
+    metrics_recorder = AsyncMock()
+
     return {
         "retrieval_service": retrieval_service,
         "token_budget_calculator": token_budget_calculator,
@@ -125,6 +129,7 @@ def service_dependencies(
         "prompt_builder": prompt_builder,
         "llm_provider": llm_provider,
         "token_counter": token_counter,
+        "metrics_recorder": metrics_recorder,
     }
 
 
@@ -156,11 +161,16 @@ async def test_execute_returns_rag_response(
         evidence_id="ev_001",
         document_id=retrieved_contexts[0].document_id,
         document_version_id=retrieved_contexts[0].document_version_id,
+        chunk_id=retrieved_contexts[0].chunk_id,
         chunk_index=0,
         content=retrieved_contexts[0].content,
         page_numbers=(1,),
         start_char=0,
         end_char=100,
+    )
+    assert result.evaluation_contexts == (
+        "KnowFlow is a document management platform.",
+        "KnowFlow uses retrieval augmented generation.",
     )
 
     service_dependencies["retrieval_service"].retrieve.assert_awaited_once()
@@ -200,6 +210,7 @@ async def test_execute_abstains_when_no_contexts_are_found(
     assert result.abstained is True
     assert result.citations == ()
     assert result.input_tokens == 0
+    assert result.evaluation_contexts == ()
     service_dependencies["llm_provider"].generate.assert_not_awaited()
 
 
@@ -221,6 +232,7 @@ async def test_execute_abstains_when_no_evidence_fits(
 
     assert result.abstained is True
     assert result.citations == ()
+    assert result.evaluation_contexts == ()
     service_dependencies["llm_provider"].generate.assert_not_awaited()
 
 
@@ -232,6 +244,7 @@ async def test_execute_ignores_unknown_evidence_ids(
     service_dependencies: dict,
 ) -> None:
     service_dependencies["llm_provider"].generate.return_value = LLMResponse(
+        provider="fake",
         content="Some answer.",
         evidence_ids=("ev_001", "unknown_evidence"),
         abstained=False,
@@ -308,6 +321,21 @@ async def test_execute_propagates_llm_errors(
             config=rag_config,
         )
 
+    metrics_recorder = service_dependencies["metrics_recorder"]
+    metrics_recorder.record.assert_awaited_once()
+
+    metric = metrics_recorder.record.await_args.args[0]
+
+    assert metric.organization_id == rag_query.organization_id
+    assert metric.operation == "rag_generation"
+    assert metric.provider is None
+    assert metric.model is None
+    assert metric.input_tokens == 0
+    assert metric.output_tokens == 0
+    assert metric.status == "error"
+    assert metric.error_type == "RuntimeError"
+    assert metric.latency_ms >= 0
+
 
 @pytest.mark.asyncio
 async def test_execute_abstains_when_llm_returns_no_evidence_ids(
@@ -317,6 +345,7 @@ async def test_execute_abstains_when_llm_returns_no_evidence_ids(
     service_dependencies: dict,
 ) -> None:
     service_dependencies["llm_provider"].generate.return_value = LLMResponse(
+        provider="fake",
         content="An unsupported answer.",
         evidence_ids=(),
         abstained=False,
@@ -334,6 +363,7 @@ async def test_execute_abstains_when_llm_returns_no_evidence_ids(
     assert result.abstained is True
     assert result.citations == ()
     assert result.input_tokens == 100
+    assert result.evaluation_contexts == ()
     service_dependencies["llm_provider"].generate.assert_awaited_once()
 
 
@@ -345,6 +375,7 @@ async def test_execute_abstains_when_llm_explicitly_abstains(
     service_dependencies: dict,
 ) -> None:
     service_dependencies["llm_provider"].generate.return_value = LLMResponse(
+        provider="fake",
         content="The available evidence is insufficient to answer this question.",
         evidence_ids=("ev_001",),
         abstained=True,
@@ -367,6 +398,7 @@ async def test_execute_abstains_when_llm_explicitly_abstains(
     assert result.input_tokens == 100
     assert result.output_tokens == 20
     assert result.latency_ms == 250
+    assert result.evaluation_contexts == ()
     service_dependencies["llm_provider"].generate.assert_awaited_once()
 
 
@@ -379,6 +411,7 @@ async def test_execute_abstains_when_all_evidence_ids_are_unknown(
 ) -> None:
     service_dependencies["llm_provider"].generate.return_value = LLMResponse(
         content="An unsupported answer.",
+        provider="fake",
         evidence_ids=("unknown_1", "unknown_2"),
         abstained=False,
         model="gpt-4.1-mini",
@@ -391,6 +424,82 @@ async def test_execute_abstains_when_all_evidence_ids_are_unknown(
         query=rag_query,
         config=rag_config,
     )
+
+    assert result.abstained is True
+    assert result.citations == ()
+    assert result.evaluation_contexts == ()
+
+
+@pytest.mark.asyncio
+async def test_execute_records_rag_generation_metrics(
+    rag_query_service,
+    rag_query,
+    rag_config,
+    service_dependencies,
+):
+    await rag_query_service.execute(query=rag_query, config=rag_config)
+
+    metrics_recorder = service_dependencies["metrics_recorder"]
+    metrics_recorder.record.assert_awaited_once()
+
+    metric = metrics_recorder.record.await_args.args[0]
+
+    assert metric.organization_id == rag_query.organization_id
+    assert metric.operation == "rag_generation"
+    assert metric.provider == "fake"
+    assert metric.model == "gpt-4.1-mini"
+    assert metric.input_tokens > 0
+    assert metric.output_tokens > 0
+    assert metric.latency_ms >= 0
+    assert metric.status == "success"
+    assert metric.error_type is None
+
+
+@pytest.mark.asyncio
+async def test_execute_reuses_provided_contexts(
+    rag_query_service: RAGQueryService,
+    rag_query: RAGQuery,
+    rag_config: RAGConfig,
+    service_dependencies: dict,
+    retrieved_contexts: tuple[RetrievedContext, ...],
+) -> None:
+    result = await rag_query_service.execute(
+        query=rag_query,
+        config=rag_config,
+        contexts=retrieved_contexts,
+    )
+
+    service_dependencies["retrieval_service"].retrieve.assert_not_awaited()
+    service_dependencies["context_builder"].build.assert_called_once_with(
+        contexts=retrieved_contexts,
+        model=rag_config.model,
+        max_tokens=5000,
+    )
+    service_dependencies["llm_provider"].generate.assert_awaited_once()
+
+    assert result.abstained is False
+    assert result.citations[0].chunk_id == retrieved_contexts[0].chunk_id
+    assert result.evaluation_contexts == (
+        "KnowFlow is a document management platform.",
+        "KnowFlow uses retrieval augmented generation.",
+    )
+
+
+@pytest.mark.asyncio
+async def test_execute_with_empty_contexts_abstains_without_retrieval_or_llm(
+    rag_query_service: RAGQueryService,
+    rag_query: RAGQuery,
+    rag_config: RAGConfig,
+    service_dependencies: dict,
+) -> None:
+    result = await rag_query_service.execute(
+        query=rag_query,
+        config=rag_config,
+        contexts=(),
+    )
+
+    service_dependencies["retrieval_service"].retrieve.assert_not_awaited()
+    service_dependencies["llm_provider"].generate.assert_not_awaited()
 
     assert result.abstained is True
     assert result.citations == ()

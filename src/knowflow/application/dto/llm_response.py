@@ -10,6 +10,7 @@ class LLMResponse:
     input_tokens: int
     output_tokens: int
     latency_ms: int
+    provider: str
 
     def __post_init__(self) -> None:
         if not self.content or not self.content.strip():
@@ -35,3 +36,6 @@ class LLMResponse:
 
         if self.latency_ms < 0:
             raise ValueError("latency_ms must be greater than or equal to 0")
+
+        if not self.provider or not self.provider.strip():
+            raise ValueError("provider must not be empty")

@@ -103,6 +103,7 @@ class OpenAILLMProvider(LLMProvider):
         usage = response.usage
 
         return LLMResponse(
+            provider="openai",
             content=result["content"],
             evidence_ids=tuple(result["evidence_ids"]),
             abstained=result["abstained"],

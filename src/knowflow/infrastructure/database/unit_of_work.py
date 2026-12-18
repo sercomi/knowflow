@@ -11,6 +11,15 @@ from knowflow.application.ports.document_repository import DocumentRepository
 from knowflow.application.ports.document_version_repository import (
     DocumentVersionRepository,
 )
+from knowflow.application.ports.evaluation_comparison_repository import (
+    EvaluationComparisonRepository,
+)
+from knowflow.application.ports.evaluation_dataset_repository import (
+    EvaluationDatasetRepository,
+)
+from knowflow.application.ports.evaluation_run_repository import (
+    EvaluationRunRepository,
+)
 from knowflow.application.ports.membership_repository import MembershipRepository
 from knowflow.application.ports.organization_repository import OrganizationRepository
 from knowflow.application.ports.refresh_token_repository import RefreshTokenRepository
@@ -20,6 +29,9 @@ from knowflow.infrastructure.database.repositories import (
     SqlAlchemyDocumentChunkRepository,
     SqlAlchemyDocumentRepository,
     SqlAlchemyDocumentVersionRepository,
+    SqlAlchemyEvaluationComparisonRepository,
+    SqlAlchemyEvaluationDatasetRepository,
+    SqlAlchemyEvaluationRunRepository,
     SqlAlchemyMembershipRepository,
     SqlAlchemyOrganizationRepository,
     SqlAlchemyRefreshTokenRepository,
@@ -43,6 +55,9 @@ class SqlAlchemyUnitOfWork:
         self.refresh_tokens: RefreshTokenRepository
         self.chunk_search: ChunkSearchRepository
         self.document_chunks: DocumentChunkRepository
+        self.evaluation_datasets: EvaluationDatasetRepository
+        self.evaluation_runs: EvaluationRunRepository
+        self.evaluation_comparisons: EvaluationComparisonRepository
 
     async def __aenter__(self) -> Self:
         session = self._session_factory()
@@ -56,6 +71,9 @@ class SqlAlchemyUnitOfWork:
         self.refresh_tokens = SqlAlchemyRefreshTokenRepository(session)
         self.chunk_search = SqlAlchemyChunkSearchRepository(session)
         self.document_chunks = SqlAlchemyDocumentChunkRepository(session)
+        self.evaluation_datasets = SqlAlchemyEvaluationDatasetRepository(session)
+        self.evaluation_runs = SqlAlchemyEvaluationRunRepository(session)
+        self.evaluation_comparisons = SqlAlchemyEvaluationComparisonRepository(session)
 
         return self
 
@@ -81,7 +99,7 @@ class SqlAlchemyUnitOfWork:
 
         try:
             await self._session.commit()
-        except Exception:
+        except BaseException:
             await self._session.rollback()
             raise
 

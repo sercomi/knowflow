@@ -11,6 +11,15 @@ from knowflow.application.ports.document_repository import DocumentRepository
 from knowflow.application.ports.document_version_repository import (
     DocumentVersionRepository,
 )
+from knowflow.application.ports.evaluation_comparison_repository import (
+    EvaluationComparisonRepository,
+)
+from knowflow.application.ports.evaluation_dataset_repository import (
+    EvaluationDatasetRepository,
+)
+from knowflow.application.ports.evaluation_run_repository import (
+    EvaluationRunRepository,
+)
 from knowflow.application.ports.membership_repository import MembershipRepository
 from knowflow.application.ports.organization_repository import OrganizationRepository
 from knowflow.application.ports.refresh_token_repository import (
@@ -28,6 +37,9 @@ class UnitOfWork(Protocol):
     refresh_tokens: RefreshTokenRepository
     chunk_search: ChunkSearchRepository
     document_chunks: DocumentChunkRepository
+    evaluation_datasets: EvaluationDatasetRepository
+    evaluation_runs: EvaluationRunRepository
+    evaluation_comparisons: EvaluationComparisonRepository
 
     async def __aenter__(self) -> Self: ...
 

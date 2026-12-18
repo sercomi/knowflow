@@ -25,6 +25,9 @@ from knowflow.infrastructure.llm.openai_llm_provider import OpenAILLMProvider
 from knowflow.infrastructure.llm.tiktoken_token_counter import (
     TiktokenTokenCounter,
 )
+from knowflow.presentation.api.dependencies.observability import (
+    get_metrics_recorder,
+)
 
 
 def get_rag_query_service(request: Request) -> RAGQueryService:
@@ -36,20 +39,26 @@ def get_rag_query_service(request: Request) -> RAGQueryService:
             detail="RAG service is not configured",
         )
 
+    return create_rag_query_service(
+        request,
+        retrieval_service=get_retrieval_service(request),
+    )
+
+
+def create_rag_query_service(
+    request: Request,
+    *,
+    retrieval_service: RetrievalService,
+) -> RAGQueryService:
+    client = request.app.state.openai_client
+
+    if not isinstance(client, AsyncOpenAI):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="RAG service is not configured",
+        )
+
     token_counter = TiktokenTokenCounter()
-
-    embedding_provider = create_openai_embedding_provider(
-        settings,
-        client=client,
-    )
-
-    retrieval_service = RetrievalService(
-        uow=SqlAlchemyUnitOfWork(request.app.state.session_factory),
-        embedding_service=EmbeddingGenerationService(
-            provider=embedding_provider,
-            batch_size=settings.embedding_batch_size,
-        ),
-    )
 
     return RAGQueryService(
         retrieval_service=retrieval_service,
@@ -62,6 +71,7 @@ def get_rag_query_service(request: Request) -> RAGQueryService:
         prompt_builder=RAGPromptBuilder(),
         llm_provider=OpenAILLMProvider(client),
         token_counter=token_counter,
+        metrics_recorder=get_metrics_recorder(request),
     )
 
 
@@ -70,4 +80,28 @@ def get_ensure_organization_membership(
 ) -> ensure_organization_membership.EnsureOrganizationMembership:
     return ensure_organization_membership.EnsureOrganizationMembership(
         uow=SqlAlchemyUnitOfWork(request.app.state.session_factory),
+    )
+
+
+def get_retrieval_service(request: Request) -> RetrievalService:
+    client = request.app.state.openai_client
+
+    if not isinstance(client, AsyncOpenAI):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Retrieval service is not configured",
+        )
+
+    embedding_provider = create_openai_embedding_provider(
+        settings,
+        client=client,
+    )
+
+    return RetrievalService(
+        uow=SqlAlchemyUnitOfWork(request.app.state.session_factory),
+        embedding_service=EmbeddingGenerationService(
+            provider=embedding_provider,
+            batch_size=settings.embedding_batch_size,
+        ),
+        metrics_recorder=get_metrics_recorder(request),
     )

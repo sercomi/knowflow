@@ -5,7 +5,6 @@ from uuid import UUID
 @dataclass(frozen=True, slots=True)
 class RAGQuery:
     organization_id: UUID
-    requester_id: UUID
     query: str
 
     def __post_init__(self) -> None:

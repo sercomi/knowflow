@@ -5,6 +5,7 @@ from knowflow.application.dto.llm_response import LLMResponse
 
 def create_llm_response(**overrides: object) -> LLMResponse:
     values: dict[str, object] = {
+        "provider": "fake",
         "content": "Python is a programming language.",
         "evidence_ids": ("E1", "E2"),
         "abstained": False,

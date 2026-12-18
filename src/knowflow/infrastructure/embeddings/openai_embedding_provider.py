@@ -1,5 +1,8 @@
 from openai import AsyncOpenAI
 
+from knowflow.application.dto.embedding_provider_result import (
+    EmbeddingProviderResult,
+)
 from knowflow.domain.value_objects.embedding import Embedding
 
 
@@ -25,12 +28,17 @@ class OpenAIEmbeddingProvider:
         self,
         *,
         texts: tuple[str, ...],
-    ) -> tuple[Embedding, ...]:
+    ) -> EmbeddingProviderResult:
         if not texts:
-            return ()
+            return EmbeddingProviderResult(
+                embeddings=(),
+                provider="openai",
+                model=self._model,
+                input_tokens=0,
+            )
 
         if any(not text.strip() for text in texts):
-            raise ValueError("Embedding texts cannot be empty")
+            raise ValueError("Texts must not contain empty values")
 
         response = await self._client.embeddings.create(
             model=self._model,
@@ -41,12 +49,14 @@ class OpenAIEmbeddingProvider:
         ordered_data = sorted(response.data, key=lambda item: item.index)
 
         if len(ordered_data) != len(texts):
-            raise ValueError("Embedding response count does not match input count")
+            raise ValueError("Embedding count does not match input count")
 
-        return tuple(
-            Embedding(
-                vector=tuple(item.embedding),
-                model=self._model,
-            )
-            for item in ordered_data
+        return EmbeddingProviderResult(
+            embeddings=tuple(
+                Embedding(vector=tuple(item.embedding), model=self._model)
+                for item in ordered_data
+            ),
+            provider="openai",
+            model=self._model,
+            input_tokens=response.usage.prompt_tokens,
         )

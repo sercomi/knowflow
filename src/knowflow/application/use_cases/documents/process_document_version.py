@@ -1,4 +1,9 @@
+from datetime import UTC, datetime
+from time import perf_counter
+from uuid import UUID
+
 from knowflow.application.dto.embedded_document_chunk import EmbeddedDocumentChunk
+from knowflow.application.dto.operation_metric import OperationMetric
 from knowflow.application.dto.process_document_version_command import (
     ProcessDocumentVersionCommand,
 )
@@ -6,6 +11,7 @@ from knowflow.application.dto.process_document_version_result import (
     ProcessDocumentVersionResult,
 )
 from knowflow.application.ports.document_storage import DocumentStorage
+from knowflow.application.ports.metrics_recorder import MetricsRecorder
 from knowflow.application.ports.unit_of_work import UnitOfWork
 from knowflow.application.services.document_chunking_service import (
     DocumentChunkingService,
@@ -29,6 +35,7 @@ class ProcessDocumentVersion:
         processing_service: DocumentProcessingService,
         chunking_service: DocumentChunkingService,
         embedding_service: EmbeddingGenerationService,
+        metrics_recorder: MetricsRecorder,
     ) -> None:
         self._read_uow = read_uow
         self._write_uow = write_uow
@@ -36,6 +43,7 @@ class ProcessDocumentVersion:
         self._processing_service = processing_service
         self._chunking_service = chunking_service
         self._embedding_service = embedding_service
+        self._metrics_recorder = metrics_recorder
 
     async def execute(
         self,
@@ -44,6 +52,7 @@ class ProcessDocumentVersion:
         storage_key, filename, content_type = await self._get_document_version(command)
 
         embedded_chunks = await self._process_content(
+            organization_id=command.organization_id,
             storage_key=storage_key,
             filename=filename,
             content_type=content_type,
@@ -104,6 +113,7 @@ class ProcessDocumentVersion:
     async def _process_content(
         self,
         *,
+        organization_id: UUID,
         storage_key: str,
         filename: str,
         content_type: str,
@@ -121,9 +131,47 @@ class ProcessDocumentVersion:
         if not chunks:
             return ()
 
-        embeddings = await self._embedding_service.generate(
-            texts=tuple(chunk.content for chunk in chunks),
+        started_at = perf_counter()
+
+        try:
+            embedding_result = await self._embedding_service.generate(
+                texts=tuple(chunk.content for chunk in chunks),
+            )
+        except Exception as exc:
+            await self._metrics_recorder.record(
+                OperationMetric(
+                    organization_id=organization_id,
+                    operation="embedding",
+                    provider=None,
+                    model=None,
+                    latency_ms=int((perf_counter() - started_at) * 1000),
+                    input_tokens=0,
+                    output_tokens=0,
+                    estimated_cost=None,
+                    status="error",
+                    error_type=type(exc).__name__,
+                    created_at=datetime.now(UTC),
+                )
+            )
+            raise
+
+        await self._metrics_recorder.record(
+            OperationMetric(
+                organization_id=organization_id,
+                operation="embedding",
+                provider=embedding_result.provider,
+                model=embedding_result.model,
+                latency_ms=int((perf_counter() - started_at) * 1000),
+                input_tokens=embedding_result.input_tokens,
+                output_tokens=0,
+                estimated_cost=None,
+                status="success",
+                error_type=None,
+                created_at=datetime.now(UTC),
+            )
         )
+
+        embeddings = embedding_result.embeddings
 
         if len(chunks) != len(embeddings):
             raise ValueError("Chunk and embedding counts do not match")
